@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   fetchLikedVideosPage,
   isValidPageToken,
-  mapYouTubeVideoItem,
+  mapYouTubePlaylistItem,
   sanitizeThumbnailUrl,
   YouTubeApiError,
 } from "./youtube";
@@ -41,20 +41,22 @@ describe("sanitizeThumbnailUrl", () => {
   });
 });
 
-describe("mapYouTubeVideoItem", () => {
-  it("maps valid video items and drops invalid/unavailable entries", () => {
-    const valid = mapYouTubeVideoItem({
-      id: "dQw4w9WgXcQ",
+describe("mapYouTubePlaylistItem", () => {
+  it("maps valid LL playlist items using videoOwnerChannel and videoPublishedAt", () => {
+    const valid = mapYouTubePlaylistItem({
       snippet: {
         title: "Sample Video",
-        channelId: "UC123",
-        channelTitle: "Sample Channel",
-        publishedAt: "2024-05-01T00:00:00Z",
+        videoOwnerChannelId: "UC123",
+        videoOwnerChannelTitle: "Sample Channel",
+        resourceId: { videoId: "dQw4w9WgXcQ" },
         thumbnails: {
           medium: { url: "https://i.ytimg.com/vi/dQw4w9WgXcQ/mqdefault.jpg" },
         },
       },
-      contentDetails: { duration: "PT3M33S" },
+      contentDetails: {
+        videoId: "dQw4w9WgXcQ",
+        videoPublishedAt: "2024-05-01T00:00:00Z",
+      },
     });
 
     expect(valid).toEqual({
@@ -64,35 +66,44 @@ describe("mapYouTubeVideoItem", () => {
       channelTitle: "Sample Channel",
       thumbnailUrl: "https://i.ytimg.com/vi/dQw4w9WgXcQ/mqdefault.jpg",
       publishedAt: "2024-05-01T00:00:00Z",
-      duration: "PT3M33S",
     });
 
     // Invalid videoId format -> dropped
     expect(
-      mapYouTubeVideoItem({
-        id: "too-short",
-        snippet: { title: "Bad", channelId: "UC1", channelTitle: "Ch" },
+      mapYouTubePlaylistItem({
+        snippet: {
+          title: "Bad",
+          videoOwnerChannelId: "UC1",
+          videoOwnerChannelTitle: "Ch",
+          resourceId: { videoId: "too-short" },
+        },
       }),
     ).toBeNull();
 
-    // Deleted/private video missing channelId -> dropped
+    // Deleted/private video in LL omits videoOwnerChannelId -> dropped
     expect(
-      mapYouTubeVideoItem({
-        id: "dQw4w9WgXcQ",
-        snippet: { title: "Deleted video", channelId: "", channelTitle: "" },
+      mapYouTubePlaylistItem({
+        snippet: {
+          title: "Deleted video",
+          resourceId: { videoId: "dQw4w9WgXcQ" },
+        },
+        contentDetails: { videoId: "dQw4w9WgXcQ" },
       }),
     ).toBeNull();
   });
 
   it("stores empty thumbnailUrl when source URL is not i.ytimg.com", () => {
-    const item = mapYouTubeVideoItem({
-      id: "abcdefghijk",
+    const item = mapYouTubePlaylistItem({
       snippet: {
         title: "Valid Title",
-        channelId: "UC1",
-        channelTitle: "Channel",
-        publishedAt: "2024-01-01T00:00:00Z",
+        videoOwnerChannelId: "UC1",
+        videoOwnerChannelTitle: "Channel",
+        resourceId: { videoId: "abcdefghijk" },
         thumbnails: { default: { url: "https://evil.example/img.jpg" } },
+      },
+      contentDetails: {
+        videoId: "abcdefghijk",
+        videoPublishedAt: "2024-01-01T00:00:00Z",
       },
     });
 
@@ -101,28 +112,32 @@ describe("mapYouTubeVideoItem", () => {
 });
 
 describe("fetchLikedVideosPage", () => {
-  it("fetches a page, drops malformed items, and returns nextPageToken", async () => {
+  it("fetches playlistId=LL, drops malformed items, and returns nextPageToken", async () => {
     const mockFetch = vi.fn<typeof fetch>().mockResolvedValue(
       new Response(
         JSON.stringify({
           nextPageToken: "NEXT_PAGE_2",
           items: [
             {
-              id: "12345678901",
               snippet: {
                 title: "Good Video",
-                channelId: "UC1",
-                channelTitle: "Chan",
-                publishedAt: "2024-01-01T00:00:00Z",
+                videoOwnerChannelId: "UC1",
+                videoOwnerChannelTitle: "Chan",
+                resourceId: { videoId: "12345678901" },
                 thumbnails: {
                   medium: { url: "https://i.ytimg.com/vi/12345678901/mq.jpg" },
                 },
               },
-              contentDetails: { duration: "PT1M2S" },
+              contentDetails: {
+                videoId: "12345678901",
+                videoPublishedAt: "2024-01-01T00:00:00Z",
+              },
             },
             {
-              id: "bad-id",
-              snippet: { title: "Dropped", channelId: "UC2" },
+              snippet: {
+                title: "Deleted video",
+                resourceId: { videoId: "99999999999" },
+              },
             },
           ],
         }),
@@ -131,9 +146,27 @@ describe("fetchLikedVideosPage", () => {
     );
 
     const page = await fetchLikedVideosPage("token-abc", "PAGE_1", mockFetch);
+    expect(mockFetch).toHaveBeenCalledWith(
+      expect.stringContaining("playlistItems?part=snippet%2CcontentDetails&playlistId=LL&maxResults=50&pageToken=PAGE_1"),
+      expect.anything(),
+    );
     expect(page.items).toHaveLength(1);
     expect(page.items[0]?.videoId).toBe("12345678901");
     expect(page.nextPageToken).toBe("NEXT_PAGE_2");
+  });
+
+  it("returns empty page gracefully on 404 playlistNotFound", async () => {
+    const mockFetch = vi.fn<typeof fetch>().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          error: { code: 404, errors: [{ reason: "playlistNotFound" }] },
+        }),
+        { status: 404 },
+      ),
+    );
+
+    const page = await fetchLikedVideosPage("token-abc", undefined, mockFetch);
+    expect(page).toEqual({ items: [], nextPageToken: null });
   });
 
   it("maps 403 quotaExceeded to QUOTA_EXCEEDED without retrying", async () => {

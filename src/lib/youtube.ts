@@ -4,11 +4,11 @@ import type {
   SyncErrorCode,
 } from "@/types/video";
 
-const YOUTUBE_VIDEOS_ENDPOINT =
-  "https://www.googleapis.com/youtube/v3/videos";
+const YOUTUBE_PLAYLIST_ITEMS_ENDPOINT =
+  "https://www.googleapis.com/youtube/v3/playlistItems";
+const LIKED_PLAYLIST_ID = "LL";
 const VIDEO_ID_PATTERN = /^[a-zA-Z0-9_-]{11}$/;
 const PAGE_TOKEN_PATTERN = /^[A-Za-z0-9_-]{1,256}$/;
-const DURATION_PATTERN = /^PT(?:\d+H)?(?:\d+M)?(?:\d+S)?$/;
 
 const QUOTA_ERROR_REASONS = new Set([
   "quotaExceeded",
@@ -28,13 +28,14 @@ export interface YouTubeThumbnail {
   url?: string;
 }
 
-export interface YouTubeVideoItem {
-  id?: unknown;
+export interface YouTubePlaylistItem {
   snippet?: {
     title?: unknown;
-    channelId?: unknown;
-    channelTitle?: unknown;
-    publishedAt?: unknown;
+    videoOwnerChannelId?: unknown;
+    videoOwnerChannelTitle?: unknown;
+    resourceId?: {
+      videoId?: unknown;
+    };
     thumbnails?: {
       medium?: YouTubeThumbnail;
       high?: YouTubeThumbnail;
@@ -42,12 +43,13 @@ export interface YouTubeVideoItem {
     };
   };
   contentDetails?: {
-    duration?: unknown;
+    videoId?: unknown;
+    videoPublishedAt?: unknown;
   };
 }
 
-interface YouTubeVideosApiResponse {
-  items?: YouTubeVideoItem[];
+interface YouTubePlaylistItemsApiResponse {
+  items?: YouTubePlaylistItem[];
   nextPageToken?: unknown;
 }
 
@@ -89,29 +91,40 @@ export function sanitizeThumbnailUrl(rawUrl: unknown): string {
 }
 
 /**
- * Validates and maps a YouTube `videos.list` item into `LikedVideo`.
- * Drops invalid video IDs and deleted/private/unavailable entries gracefully.
+ * Validates and maps a YouTube `playlistItems.list` item (playlistId=LL) into `LikedVideo`.
+ * Drops invalid video IDs and deleted/private/unavailable entries (which lack `videoOwnerChannelId`).
  */
-export function mapYouTubeVideoItem(raw: YouTubeVideoItem): LikedVideo | null {
-  if (typeof raw.id !== "string" || !VIDEO_ID_PATTERN.test(raw.id)) {
-    return null;
-  }
-
+export function mapYouTubePlaylistItem(
+  raw: YouTubePlaylistItem,
+): LikedVideo | null {
   const snippet = raw.snippet;
   if (!snippet) return null;
 
+  const rawVideoId =
+    raw.contentDetails?.videoId ?? snippet.resourceId?.videoId;
+  if (typeof rawVideoId !== "string" || !VIDEO_ID_PATTERN.test(rawVideoId)) {
+    return null;
+  }
+
   const title = typeof snippet.title === "string" ? snippet.title.trim() : "";
   const channelId =
-    typeof snippet.channelId === "string" ? snippet.channelId.trim() : "";
+    typeof snippet.videoOwnerChannelId === "string"
+      ? snippet.videoOwnerChannelId.trim()
+      : "";
   const channelTitle =
-    typeof snippet.channelTitle === "string" ? snippet.channelTitle.trim() : "";
-  const publishedAt =
-    typeof snippet.publishedAt === "string" ? snippet.publishedAt : "";
+    typeof snippet.videoOwnerChannelTitle === "string"
+      ? snippet.videoOwnerChannelTitle.trim()
+      : "";
 
-  // Unavailable/deleted/private videos lack valid metadata.
+  // Deleted/private/unavailable videos in LL omit videoOwnerChannelId.
   if (!title || !channelId) {
     return null;
   }
+
+  const publishedAt =
+    typeof raw.contentDetails?.videoPublishedAt === "string"
+      ? raw.contentDetails.videoPublishedAt
+      : "";
 
   const rawThumb =
     snippet.thumbnails?.medium?.url ??
@@ -119,20 +132,13 @@ export function mapYouTubeVideoItem(raw: YouTubeVideoItem): LikedVideo | null {
     snippet.thumbnails?.default?.url;
   const thumbnailUrl = sanitizeThumbnailUrl(rawThumb);
 
-  const rawDuration = raw.contentDetails?.duration;
-  const duration =
-    typeof rawDuration === "string" && DURATION_PATTERN.test(rawDuration)
-      ? rawDuration
-      : undefined;
-
   return {
-    videoId: raw.id,
+    videoId: rawVideoId,
     title,
     channelId,
     channelTitle,
     thumbnailUrl,
     publishedAt,
-    ...(duration ? { duration } : {}),
   };
 }
 
@@ -147,7 +153,7 @@ export async function fetchLikedVideosPage(
 
   const params = new URLSearchParams({
     part: "snippet,contentDetails",
-    myRating: "like",
+    playlistId: LIKED_PLAYLIST_ID,
     maxResults: "50",
   });
   if (pageToken) {
@@ -156,14 +162,17 @@ export async function fetchLikedVideosPage(
 
   let response: Response;
   try {
-    response = await fetchImpl(`${YOUTUBE_VIDEOS_ENDPOINT}?${params}`, {
-      method: "GET",
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-        Accept: "application/json",
+    response = await fetchImpl(
+      `${YOUTUBE_PLAYLIST_ITEMS_ENDPOINT}?${params}`,
+      {
+        method: "GET",
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          Accept: "application/json",
+        },
+        cache: "no-store",
       },
-      cache: "no-store",
-    });
+    );
   } catch {
     throw new YouTubeApiError(
       "NETWORK_ERROR",
@@ -179,6 +188,11 @@ export async function fetchLikedVideosPage(
       reason = errorBody.error?.errors?.[0]?.reason;
     } catch {
       // Ignore unparseable error bodies
+    }
+
+    // Accounts with no liked videos / no YouTube channel may return 404 playlistNotFound.
+    if (response.status === 404 && reason === "playlistNotFound") {
+      return { items: [], nextPageToken: null };
     }
 
     if (
@@ -211,11 +225,11 @@ export async function fetchLikedVideosPage(
     );
   }
 
-  const payload = (await response.json()) as YouTubeVideosApiResponse;
+  const payload = (await response.json()) as YouTubePlaylistItemsApiResponse;
   const items: LikedVideo[] = [];
   if (Array.isArray(payload.items)) {
     for (const rawItem of payload.items) {
-      const mapped = mapYouTubeVideoItem(rawItem);
+      const mapped = mapYouTubePlaylistItem(rawItem);
       if (mapped) items.push(mapped);
     }
   }

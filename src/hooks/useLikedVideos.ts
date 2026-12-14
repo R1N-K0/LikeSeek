@@ -126,8 +126,6 @@ export function useLikedVideos(): LikedVideosState {
 
   useEffect(() => {
     mountedRef.current = true;
-    // Best-effort: reduce browser eviction of IndexedDB (notably Safari).
-    void navigator.storage?.persist?.().catch(() => false);
 
     let cancelled = false;
 
