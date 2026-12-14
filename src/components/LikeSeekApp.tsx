@@ -1,129 +1,42 @@
 "use client";
 
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useState,
-  useSyncExternalStore,
-} from "react";
-import { useRouter } from "next/navigation";
 import { AlertCircle, Loader2, LogIn } from "lucide-react";
-import type {
-  AuthStatus,
-  Locale,
-  SyncState,
-  VideoRecord,
-} from "@/types/video";
-import { clearVideos, getAllVideos } from "@/lib/db";
-import {
-  MESSAGES,
-  resolveInitialLocale,
-  setStoredLocale,
-  subscribeLocale,
-} from "@/lib/i18n";
-import { searchVideos } from "@/lib/search";
-import { INITIAL_SYNC_STATE, syncLikedVideos } from "@/lib/sync";
+import { useLikedVideos } from "@/hooks/useLikedVideos";
+import { useLocale } from "@/hooks/useLocale";
+import { useVideoSearch } from "@/hooks/useVideoSearch";
+import { Footer } from "./Footer";
 import { SearchInput } from "./SearchInput";
 import { TopBar } from "./TopBar";
 import { VideoResultList } from "./VideoResultList";
 
-const getServerLocale = (): Locale => "en";
-
 export function LikeSeekApp() {
-  const router = useRouter();
-  const locale = useSyncExternalStore(
-    subscribeLocale,
-    resolveInitialLocale,
-    getServerLocale,
-  );
-  const [query, setQuery] = useState("");
-  const [videos, setVideos] = useState<VideoRecord[]>([]);
-  const [authStatus, setAuthStatus] = useState<AuthStatus>("unauthenticated");
-  const [syncState, setSyncState] = useState<SyncState>(INITIAL_SYNC_STATE);
+  const { locale, messages, toggleLocale } = useLocale();
+  const {
+    videos,
+    authStatus,
+    syncState,
+    signIn: handleSignIn,
+    signOut,
+    sync,
+    clearLocalData,
+  } = useLikedVideos();
+  const {
+    query,
+    setQuery,
+    hasQuery,
+    sort,
+    setSort,
+    results,
+    totalCount,
+    hasMore,
+    showMore,
+  } = useVideoSearch(videos);
 
-  const messages = MESSAGES[locale];
-  const hasQuery = query.trim().length > 0;
-
-  useEffect(() => {
-    document.documentElement.lang = locale;
-  }, [locale]);
-
-  useEffect(() => {
-    let active = true;
-    getAllVideos()
-      .then((cached) => {
-        if (active) setVideos(cached);
-      })
-      .catch(() => {
-        // Keep empty state gracefully if IndexedDB is unavailable
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  const results = useMemo(() => {
-    if (!hasQuery) return [];
-    return searchVideos(videos, query);
-  }, [hasQuery, videos, query]);
-
-  const handleToggleLocale = useCallback(() => {
-    const next: Locale = locale === "en" ? "ja" : "en";
-    setStoredLocale(next);
-  }, [locale]);
-
-  const handleSignIn = useCallback(() => {
-    // TODO(opus-5.5): Wire to Auth.js Google OAuth sign-in (`signIn("google")`) in Phase 2
-    router.push("/api/auth/signin");
-  }, [router]);
-
-  const handleSignOut = useCallback(() => {
-    // TODO(opus-5.5): Wire to Auth.js sign-out (`signOut()`) in Phase 2
-    setAuthStatus("unauthenticated");
-    router.push("/api/auth/signout");
-  }, [router]);
-
-  const handleManualSync = useCallback(async () => {
-    setSyncState((prev) => ({
-      ...prev,
-      status: "syncing",
-      isInitialSync: videos.length === 0,
-      fetchedCount: 0,
-      errorCode: null,
-    }));
-
-    try {
-      const { fetchedCount } = await syncLikedVideos({
-        onProgress: (count) => {
-          setSyncState((prev) => ({ ...prev, fetchedCount: count }));
-        },
-      });
-      const updated = await getAllVideos();
-      setVideos(updated);
-      setSyncState({
-        status: "idle",
-        isInitialSync: false,
-        fetchedCount,
-        lastSyncedAt: Date.now(),
-        errorCode: null,
-      });
-    } catch {
-      setSyncState((prev) => ({
-        ...prev,
-        status: "error",
-        isInitialSync: false,
-        errorCode: "UNKNOWN",
-      }));
-    }
-  }, [videos.length]);
-
-  const handleClearLocalData = useCallback(async () => {
+  const handleClearLocalData = async () => {
     if (!window.confirm(messages.clearLocalDataConfirm)) return;
-    await clearVideos();
-    setVideos([]);
+    await clearLocalData();
     setQuery("");
-  }, [messages.clearLocalDataConfirm]);
+  };
 
   const showUnauthenticatedPrompt =
     authStatus === "unauthenticated" && videos.length === 0;
@@ -137,15 +50,15 @@ export function LikeSeekApp() {
         authStatus={authStatus}
         syncStatus={syncState.status}
         cachedCount={videos.length}
-        onToggleLocale={handleToggleLocale}
-        onManualSync={handleManualSync}
-        onSignOut={handleSignOut}
+        onToggleLocale={toggleLocale}
+        onManualSync={sync}
+        onSignOut={signOut}
         onClearLocalData={handleClearLocalData}
       />
 
       <main
         className={`mx-auto flex w-full max-w-2xl flex-1 flex-col px-4 ${
-          hasQuery ? "pt-1 pb-8" : "justify-center pb-20"
+          hasQuery ? "pt-1 pb-8" : "justify-center pb-16"
         }`}
       >
         {!hasQuery && (
@@ -244,12 +157,19 @@ export function LikeSeekApp() {
           <div className="mt-2">
             <VideoResultList
               videos={results}
+              totalCount={totalCount}
+              sort={sort}
+              onSortChange={setSort}
+              hasMore={hasMore}
+              onShowMore={showMore}
               locale={locale}
               messages={messages}
             />
           </div>
         )}
       </main>
+
+      <Footer messages={messages} />
     </div>
   );
 }
