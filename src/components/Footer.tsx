@@ -9,7 +9,7 @@ interface FooterProps {
 
 export function Footer({ messages }: FooterProps) {
   return (
-    <footer className="mx-auto w-full max-w-2xl px-4 py-4">
+    <footer className="mx-auto w-full max-w-2xl px-4 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
       <nav
         aria-label="Legal"
         className="flex items-center justify-center text-[11px] text-[var(--muted)]"
