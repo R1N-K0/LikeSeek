@@ -175,6 +175,7 @@ export function LikeSeekApp() {
           videos={results}
           totalCount={totalCount}
           hasQuery={hasQuery}
+          isSyncing={syncState.status === "syncing"}
           isInitialLoading={
             syncState.status === "syncing" && videos.length === 0
           }

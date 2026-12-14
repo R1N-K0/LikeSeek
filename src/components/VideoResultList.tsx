@@ -84,6 +84,7 @@ interface VideoResultListProps {
   /** Total number of matches (may exceed `videos.length` when incrementally revealed). */
   totalCount: number;
   hasQuery: boolean;
+  isSyncing: boolean;
   isInitialLoading: boolean;
   sort: SortOrder;
   onSortChange: (sort: SortOrder) => void;
@@ -97,6 +98,7 @@ export function VideoResultList({
   videos,
   totalCount,
   hasQuery,
+  isSyncing,
   isInitialLoading,
   sort,
   onSortChange,
@@ -171,6 +173,17 @@ export function VideoResultList({
 
   if (totalCount === 0) {
     if (!hasQuery) return null;
+    if (isSyncing) {
+      return (
+        <div
+          role="status"
+          aria-label={messages.syncingLabel}
+          className="flex justify-center py-12"
+        >
+          <Loader2 className="h-5 w-5 animate-spin text-[var(--muted)]" />
+        </div>
+      );
+    }
     return (
       <p className="py-12 text-center text-sm text-[var(--muted)]">
         {messages.noResults}

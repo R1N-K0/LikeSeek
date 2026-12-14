@@ -98,12 +98,12 @@ export function useLikedVideos(): LikedVideosState {
               setSyncState((prev) => ({ ...prev, fetchedCount: count }));
             }
           },
-          // Only reload on the first page during initial sync (removes skeleton immediately)
-          // instead of re-reading the entire IndexedDB on every single page of an 80-page pass.
+          // Reload on page 0 (clears skeleton immediately) and every 10 pages during
+          // initial sync so searching mid-sync gets progressive matches without 80 full reads.
           onPageSynced: (pageIndex) => {
             if (
               hadNoVideosAtStart &&
-              pageIndex === 0 &&
+              (pageIndex === 0 || (pageIndex + 1) % 10 === 0) &&
               !controller.signal.aborted
             ) {
               void reloadFromDb();
