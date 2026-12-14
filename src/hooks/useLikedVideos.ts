@@ -20,6 +20,8 @@ export interface LikedVideosState {
   authStatus: AuthStatus;
   syncState: SyncState;
   signIn: () => void;
+  /** Opens Google account picker so user can switch accounts (old cache wiped on switch). */
+  switchAccount: () => void;
   /** Explicit sign-out: wipes local video data, then ends the session. */
   signOut: () => Promise<void>;
   sync: () => Promise<void>;
@@ -193,6 +195,12 @@ export function useLikedVideos(): LikedVideosState {
     void authSignIn("google");
   }, []);
 
+  const switchAccount = useCallback(() => {
+    void authSignIn("google", undefined, {
+      prompt: "select_account consent",
+    });
+  }, []);
+
   const signOut = useCallback(async () => {
     await clearVideos();
     videoCountRef.current = 0;
@@ -218,6 +226,7 @@ export function useLikedVideos(): LikedVideosState {
     authStatus,
     syncState,
     signIn,
+    switchAccount,
     signOut,
     sync,
     clearLocalData,

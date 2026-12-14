@@ -1,21 +1,15 @@
 @import "tailwindcss";
 
 :root {
-  --bg: #ffffff;
-  --fg: #111111;
-  --muted: #666666;
-  --border: #e5e5e5;
-  --surface: #f7f7f7;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #0f0f0f;
-    --fg: #f1f1f1;
-    --muted: #a1a1a1;
-    --border: #262626;
-    --surface: #1a1a1a;
-  }
+  color-scheme: dark;
+  --bg: #09090b;
+  --fg: #f4f4f5;
+  --muted: #9898a0;
+  --border: rgba(255, 255, 255, 0.09);
+  --surface: #121215;
+  --surface-hover: #1b1b20;
+  --accent: #dc2626;
+  --accent-soft: rgba(220, 38, 38, 0.15);
 }
 
 html,
@@ -33,4 +27,37 @@ body {
     sans-serif;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
+}
+
+@keyframes thumb-drift {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) rotate(-11deg);
+  }
+  50% {
+    transform: translate3d(0, -10px, 0) rotate(-9.5deg);
+  }
+}
+
+.likeseek-thumb-drift {
+  animation: thumb-drift 11s ease-in-out infinite;
+}
+
+.likeseek-landing {
+  --lx: 74vw;
+  --ly: 74vh;
+}
+
+@media (min-width: 640px) {
+  .likeseek-landing {
+    --lx: 76vw;
+    --ly: 46vh;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .likeseek-thumb-drift {
+    animation: none;
+    transform: rotate(-11deg);
+  }
 }

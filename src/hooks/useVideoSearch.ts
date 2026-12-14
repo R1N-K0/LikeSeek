@@ -65,7 +65,8 @@ export function useVideoSearch(
   const hasQuery = query.trim().length > 0;
 
   const matches = useMemo(
-    () => (hasQuery ? sortVideos(searchVideos(videos, query), sort) : []),
+    () =>
+      sortVideos(hasQuery ? searchVideos(videos, query) : videos, sort),
     [hasQuery, videos, query, sort],
   );
 

@@ -13,10 +13,14 @@ const SORT_ORDERS: readonly SortOrder[] = [
   "publishedAsc",
 ];
 
+const SKELETON_ROWS = [0, 1, 2, 3, 4, 5, 6, 7];
+
 interface VideoResultListProps {
   videos: readonly VideoRecord[];
   /** Total number of matches (may exceed `videos.length` when paged). */
   totalCount: number;
+  hasQuery: boolean;
+  isInitialLoading: boolean;
   sort: SortOrder;
   onSortChange: (sort: SortOrder) => void;
   hasMore: boolean;
@@ -28,6 +32,8 @@ interface VideoResultListProps {
 export function VideoResultList({
   videos,
   totalCount,
+  hasQuery,
+  isInitialLoading,
   sort,
   onSortChange,
   hasMore,
@@ -35,7 +41,28 @@ export function VideoResultList({
   locale,
   messages,
 }: VideoResultListProps) {
+  if (isInitialLoading && totalCount === 0) {
+    return (
+      <div
+        role="status"
+        aria-label={messages.syncingLabel}
+        className="divide-y divide-[var(--border)]"
+      >
+        {SKELETON_ROWS.map((row) => (
+          <div key={row} className="flex gap-3 py-2.5">
+            <div className="aspect-video w-32 shrink-0 rounded-lg bg-[var(--surface)] sm:w-36" />
+            <div className="flex min-w-0 flex-1 flex-col justify-center gap-2">
+              <div className="h-3.5 w-4/5 rounded bg-[var(--surface)]" />
+              <div className="h-3 w-2/5 rounded bg-[var(--surface)]" />
+            </div>
+          </div>
+        ))}
+      </div>
+    );
+  }
+
   if (totalCount === 0) {
+    if (!hasQuery) return null;
     return (
       <p className="py-12 text-center text-sm text-[var(--muted)]">
         {messages.noResults}
@@ -53,7 +80,7 @@ export function VideoResultList({
           value={sort}
           onChange={(e) => onSortChange(e.target.value as SortOrder)}
           aria-label={messages.sortLabel}
-          className="rounded-md border border-[var(--border)] bg-[var(--bg)] px-2 py-1 text-xs text-[var(--muted)] focus:border-[var(--fg)] focus:text-[var(--fg)] focus:outline-none"
+          className="rounded-lg border border-[var(--border)] bg-[var(--bg)] px-2.5 py-1 text-xs text-[var(--muted)] focus:border-[var(--accent)] focus:text-[var(--fg)] focus:outline-none"
         >
           {SORT_ORDERS.map((order) => (
             <option key={order} value={order}>
@@ -75,9 +102,9 @@ export function VideoResultList({
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label={messages.openOnYouTube(video.title)}
-                className="-mx-2 flex gap-3 rounded-lg px-2 py-2.5 hover:bg-[var(--surface)]"
+                className="-mx-2 flex gap-3 rounded-xl px-2 py-2.5 hover:bg-[var(--surface)]"
               >
-                <div className="relative aspect-video w-32 shrink-0 overflow-hidden rounded-md bg-[var(--surface)] sm:w-36">
+                <div className="relative aspect-video w-32 shrink-0 overflow-hidden rounded-lg bg-[var(--surface)] sm:w-36">
                   {video.thumbnailUrl ? (
                     // Native lazy-loaded img avoids Vercel image-optimization overhead
                     // eslint-disable-next-line @next/next/no-img-element
@@ -117,11 +144,11 @@ export function VideoResultList({
       </ul>
 
       {hasMore && (
-        <div className="mt-4 flex justify-center">
+        <div className="mt-5 flex justify-center">
           <button
             type="button"
             onClick={onShowMore}
-            className="rounded-lg border border-[var(--border)] bg-[var(--bg)] px-4 py-2 text-xs font-medium text-[var(--fg)] hover:bg-[var(--surface)]"
+            className="rounded-full border border-[var(--border)] bg-[var(--bg)] px-5 py-2 text-xs font-medium text-[var(--fg)] hover:bg-[var(--surface)]"
           >
             {messages.showMore}
           </button>

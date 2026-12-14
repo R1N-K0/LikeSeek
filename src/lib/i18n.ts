@@ -10,28 +10,27 @@ export interface PrivacyPolicySection {
 
 export interface Messages {
   appName: string;
-  tagline: string;
+  taglineLines: readonly [string, string];
   searchPlaceholder: string;
   searchClearLabel: string;
-  searchHint: string;
   resultCount: (count: number) => string;
   noResults: string;
   sortLabel: string;
   sortOptions: Record<SortOrder, string>;
   showMore: string;
   signInWithGoogle: string;
-  signInPrompt: string;
   signOut: string;
+  switchAccount: string;
   reauthenticate: string;
   syncNow: string;
-  syncing: string;
-  initialSyncing: (fetchedCount: number) => string;
-  cachedCount: (count: number) => string;
+  syncingLabel: string;
+  settingsLabel: string;
   clearLocalData: string;
   clearLocalDataConfirm: string;
   authExpiredMessage: string;
   syncErrors: Record<SyncErrorCode, string>;
   languageToggleLabel: string;
+  languageSwitchItem: string;
   openOnYouTube: (title: string) => string;
   footer: {
     privacyPolicy: string;
@@ -52,10 +51,9 @@ export interface Messages {
 export const MESSAGES: Record<Locale, Messages> = {
   en: {
     appName: "LikeSeek",
-    tagline: "Find the videos you liked.",
+    taglineLines: ["Find the YouTube videos", "you liked before"],
     searchPlaceholder: "Search by title or channel...",
     searchClearLabel: "Clear search",
-    searchHint: "Type keywords to search your liked videos locally.",
     resultCount: (count) => (count === 1 ? "1 video" : `${count} videos`),
     noResults: "No videos found",
     sortLabel: "Sort order",
@@ -66,27 +64,24 @@ export const MESSAGES: Record<Locale, Messages> = {
     },
     showMore: "Show more",
     signInWithGoogle: "Sign in with Google",
-    signInPrompt: "Sign in with Google to sync your liked YouTube videos.",
     signOut: "Sign out",
+    switchAccount: "Switch account",
     reauthenticate: "Sign in again",
-    syncNow: "Sync",
-    syncing: "Syncing...",
-    initialSyncing: (fetchedCount) =>
-      fetchedCount > 0
-        ? `Syncing liked videos (${fetchedCount})...`
-        : "Syncing liked videos...",
-    cachedCount: (count) => `${count.toLocaleString("en-US")} cached`,
+    syncNow: "Refresh",
+    syncingLabel: "Refreshing",
+    settingsLabel: "Settings",
     clearLocalData: "Clear cache",
-    clearLocalDataConfirm: "Clear all locally cached videos on this device?",
+    clearLocalDataConfirm: "Clear all cached videos on this device?",
     authExpiredMessage:
-      "Session expired. Cached videos remain searchable. Sign in again to sync.",
+      "Session expired. Sign in again to sync new liked videos.",
     syncErrors: {
       AUTH_EXPIRED: "Session expired. Sign in again to sync.",
       QUOTA_EXCEEDED: "YouTube API quota reached. Try again later.",
-      NETWORK_ERROR: "Offline or network error. Using cached videos.",
-      UNKNOWN: "Sync failed. Existing cached videos remain available.",
+      NETWORK_ERROR: "Offline or network error.",
+      UNKNOWN: "Sync failed. Please try again.",
     },
     languageToggleLabel: "Switch language",
+    languageSwitchItem: "日本語",
     openOnYouTube: (title) => `Open ${title} on YouTube`,
     footer: {
       privacyPolicy: "Privacy Policy",
@@ -101,7 +96,7 @@ export const MESSAGES: Record<Locale, Messages> = {
       sections: [
         {
           heading: "Data We Access",
-          body: "When you sign in with Google, LikeSeek requests read-only access to your YouTube account (youtube.readonly) solely to retrieve the metadata of your liked videos: video ID, title, channel ID, channel name, thumbnail URL, publication date, and duration.",
+          body: "When you sign in with Google, LikeSeek requests read-only access to your YouTube account (youtube.readonly) solely to retrieve the metadata of your liked videos: video ID, title, channel ID, channel name, thumbnail URL, and publication date.",
         },
         {
           heading: "Where Your Data Lives",
@@ -123,10 +118,9 @@ export const MESSAGES: Record<Locale, Messages> = {
   },
   ja: {
     appName: "LikeSeek",
-    tagline: "高評価した動画を、すぐ探す。",
+    taglineLines: ["過去にいいねした", "YouTube動画を探す"],
     searchPlaceholder: "タイトル・チャンネル名で検索...",
     searchClearLabel: "検索をクリア",
-    searchHint: "キーワードを入力するとローカルから即座に検索します。",
     resultCount: (count) => `${count}件`,
     noResults: "該当する動画が見つかりません",
     sortLabel: "並び順",
@@ -137,29 +131,25 @@ export const MESSAGES: Record<Locale, Messages> = {
     },
     showMore: "もっと見る",
     signInWithGoogle: "Google でログイン",
-    signInPrompt: "Google でログインして高評価した動画を同期します。",
     signOut: "ログアウト",
+    switchAccount: "アカウント切り替え",
     reauthenticate: "再ログイン",
-    syncNow: "同期",
-    syncing: "同期中...",
-    initialSyncing: (fetchedCount) =>
-      fetchedCount > 0
-        ? `高評価動画を同期中 (${fetchedCount}件)...`
-        : "高評価動画を同期中...",
-    cachedCount: (count) => `${count.toLocaleString("ja-JP")}件保存済み`,
+    syncNow: "更新",
+    syncingLabel: "更新中",
+    settingsLabel: "設定",
     clearLocalData: "キャッシュ削除",
-    clearLocalDataConfirm:
-      "この端末に保存された動画キャッシュをすべて削除しますか？",
+    clearLocalDataConfirm: "この端末に保存されたキャッシュを削除しますか？",
     authExpiredMessage:
-      "認証の有効期限が切れました。保存済み動画の検索は引き続き利用できます。",
+      "認証の有効期限が切れました。再ログインすると最新の動画を同期できます。",
     syncErrors: {
       AUTH_EXPIRED: "認証の有効期限が切れました。再ログインしてください。",
       QUOTA_EXCEEDED:
         "YouTube API の上限に達しました。時間をおいて再試行してください。",
-      NETWORK_ERROR: "通信エラーです。保存済みキャッシュで検索できます。",
-      UNKNOWN: "同期に失敗しました。保存済みキャッシュはそのまま利用できます。",
+      NETWORK_ERROR: "通信エラーです。接続を確認してください。",
+      UNKNOWN: "同期に失敗しました。時間をおいて再試行してください。",
     },
     languageToggleLabel: "言語を切り替え",
+    languageSwitchItem: "English",
     openOnYouTube: (title) => `${title} を YouTube で開く`,
     footer: {
       privacyPolicy: "プライバシーポリシー",
@@ -174,7 +164,7 @@ export const MESSAGES: Record<Locale, Messages> = {
       sections: [
         {
           heading: "アクセスするデータ",
-          body: "Google ログイン時、LikeSeek は高評価動画のメタデータ（動画ID・タイトル・チャンネルID・チャンネル名・サムネイルURL・公開日・再生時間）を取得するためだけに、読み取り専用スコープ（youtube.readonly）を要求します。",
+          body: "Google ログイン時、LikeSeek は高評価動画のメタデータ（動画ID・タイトル・チャンネルID・チャンネル名・サムネイルURL・公開日）を取得するためだけに、読み取り専用スコープ（youtube.readonly）を要求します。",
         },
         {
           heading: "データの保存場所と保護",
