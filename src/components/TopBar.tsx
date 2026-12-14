@@ -4,6 +4,8 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import {
   ArrowLeftRight,
+  Check,
+  ChevronDown,
   Globe,
   LogOut,
   RefreshCw,
@@ -17,7 +19,7 @@ import type {
   SyncStatus,
   YouTubeChannelProfile,
 } from "@/types/video";
-import type { Messages } from "@/lib/i18n";
+import { LOCALE_OPTIONS, type Messages } from "@/lib/i18n";
 import { BrandMark } from "./BrandMark";
 
 interface TopBarProps {
@@ -28,7 +30,7 @@ interface TopBarProps {
   syncStatus: SyncStatus;
   hasCachedVideos: boolean;
   searchSlot: ReactNode;
-  onToggleLocale: () => void;
+  onSelectLocale: (locale: Locale) => void;
   onManualSync: () => void;
   onSwitchAccount: () => void;
   onSignOut: () => void;
@@ -73,18 +75,24 @@ export function TopBar({
   syncStatus,
   hasCachedVideos,
   searchSlot,
-  onToggleLocale,
+  onSelectLocale,
   onManualSync,
   onSwitchAccount,
   onSignOut,
   onClearLocalData,
 }: TopBarProps) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [langOpen, setLangOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
   const isSyncing = syncStatus === "syncing";
   const isSignedInOrExpired =
     authStatus === "authenticated" || authStatus === "expired";
+
+  const closeMenu = () => {
+    setMenuOpen(false);
+    setLangOpen(false);
+  };
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -95,10 +103,14 @@ export function TopBar({
         !menuRef.current.contains(event.target as Node)
       ) {
         setMenuOpen(false);
+        setLangOpen(false);
       }
     };
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setMenuOpen(false);
+      if (event.key === "Escape") {
+        setMenuOpen(false);
+        setLangOpen(false);
+      }
     };
 
     document.addEventListener("mousedown", handlePointerDown);
@@ -110,9 +122,13 @@ export function TopBar({
   }, [menuOpen]);
 
   const runAndClose = (action: () => void) => {
-    setMenuOpen(false);
+    closeMenu();
     action();
   };
+
+  const currentLocaleLabel =
+    LOCALE_OPTIONS.find((option) => option.code === locale)?.label ??
+    locale.toUpperCase();
 
   return (
     <header className="sticky top-0 z-20 flex w-full flex-wrap items-center justify-between gap-x-4 gap-y-2.5 bg-[var(--bg)]/95 px-5 py-3 backdrop-blur-xs sm:flex-nowrap sm:px-8">
@@ -149,7 +165,13 @@ export function TopBar({
         <div ref={menuRef} className="relative">
           <button
             type="button"
-            onClick={() => setMenuOpen((prev) => !prev)}
+            onClick={() => {
+              if (menuOpen) {
+                closeMenu();
+              } else {
+                setMenuOpen(true);
+              }
+            }}
             aria-label={messages.accountMenuLabel}
             aria-haspopup="menu"
             aria-expanded={menuOpen}
@@ -241,7 +263,8 @@ export function TopBar({
                 <button
                   type="button"
                   role="menuitem"
-                  onClick={onToggleLocale}
+                  aria-expanded={langOpen}
+                  onClick={() => setLangOpen((prev) => !prev)}
                   className="flex w-full items-center justify-between gap-3 px-4 py-2.5 text-left text-[13px] text-[var(--fg)] hover:bg-white/[0.08]"
                 >
                   <span className="inline-flex items-center gap-3.5">
@@ -251,30 +274,49 @@ export function TopBar({
                     />
                     <span>{messages.languageLabel}</span>
                   </span>
-                  <span className="inline-flex items-center gap-1 text-xs">
-                    <span
-                      className={
-                        locale === "en"
-                          ? "font-medium text-[var(--fg)]"
-                          : "text-[var(--muted)]"
-                      }
-                    >
-                      EN
+                  <span className="inline-flex items-center gap-1 text-xs text-[var(--muted)]">
+                    <span className="font-medium text-[var(--fg)]">
+                      {currentLocaleLabel}
                     </span>
-                    <span aria-hidden="true" className="text-white/20">
-                      /
-                    </span>
-                    <span
-                      className={
-                        locale === "ja"
-                          ? "font-medium text-[var(--fg)]"
-                          : "text-[var(--muted)]"
-                      }
-                    >
-                      日本語
-                    </span>
+                    <ChevronDown
+                      className={`h-3.5 w-3.5 transition-transform ${langOpen ? "rotate-180" : ""}`}
+                      aria-hidden="true"
+                    />
                   </span>
                 </button>
+
+                {langOpen && (
+                  <div className="bg-black/20 py-1">
+                    {LOCALE_OPTIONS.map((option) => {
+                      const active = option.code === locale;
+                      return (
+                        <button
+                          key={option.code}
+                          type="button"
+                          role="menuitemradio"
+                          aria-checked={active}
+                          onClick={() => {
+                            onSelectLocale(option.code);
+                            setLangOpen(false);
+                          }}
+                          className={`flex w-full items-center justify-between py-2 pr-4 pl-11 text-left text-xs hover:bg-white/[0.08] ${
+                            active
+                              ? "font-medium text-[var(--fg)]"
+                              : "text-[var(--muted)]"
+                          }`}
+                        >
+                          <span>{option.label}</span>
+                          {active && (
+                            <Check
+                              className="h-3.5 w-3.5 shrink-0 text-[var(--fg)]"
+                              aria-hidden="true"
+                            />
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
 
                 {hasCachedVideos && (
                   <button

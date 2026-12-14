@@ -3,9 +3,10 @@
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { useLocale } from "@/hooks/useLocale";
+import { LocaleMenu } from "./LocaleMenu";
 
 export function PrivacyPolicyView() {
-  const { locale, messages, toggleLocale } = useLocale();
+  const { locale, messages, setLocale } = useLocale();
   const { privacy } = messages;
 
   return (
@@ -18,34 +19,11 @@ export function PrivacyPolicyView() {
           <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
           {privacy.backToApp}
         </Link>
-        <button
-          type="button"
-          onClick={toggleLocale}
-          aria-label={messages.languageToggleLabel}
-          className="inline-flex items-center gap-1 rounded-md border border-[var(--border)] px-2.5 py-1 text-xs hover:bg-[var(--surface)]"
-        >
-          <span
-            className={
-              locale === "en"
-                ? "font-medium text-[var(--fg)]"
-                : "text-[var(--muted)]"
-            }
-          >
-            EN
-          </span>
-          <span aria-hidden="true" className="text-white/20">
-            /
-          </span>
-          <span
-            className={
-              locale === "ja"
-                ? "font-medium text-[var(--fg)]"
-                : "text-[var(--muted)]"
-            }
-          >
-            日本語
-          </span>
-        </button>
+        <LocaleMenu
+          locale={locale}
+          label={messages.languageToggleLabel}
+          onSelect={setLocale}
+        />
       </header>
 
       <main className="flex-1 space-y-6">

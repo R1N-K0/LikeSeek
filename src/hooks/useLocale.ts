@@ -11,7 +11,7 @@ import {
 export interface LocaleState {
   locale: Locale;
   messages: Messages;
-  toggleLocale: () => void;
+  setLocale: (next: Locale) => void;
 }
 
 const getServerLocale = (): Locale => "en";
@@ -28,9 +28,9 @@ export function useLocale(): LocaleState {
     document.documentElement.lang = locale;
   }, [locale]);
 
-  const toggleLocale = useCallback(() => {
-    setStoredLocale(locale === "en" ? "ja" : "en");
-  }, [locale]);
+  const setLocale = useCallback((next: Locale) => {
+    setStoredLocale(next);
+  }, []);
 
-  return { locale, messages: MESSAGES[locale], toggleLocale };
+  return { locale, messages: MESSAGES[locale], setLocale };
 }

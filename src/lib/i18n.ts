@@ -3,6 +3,11 @@ import type { Locale, SortOrder, SyncErrorCode } from "@/types/video";
 const LOCALE_STORAGE_KEY = "likeseek.locale";
 const LOCALE_CHANGE_EVENT = "likeseek:locale-change";
 
+export const LOCALE_OPTIONS: readonly { code: Locale; label: string }[] = [
+  { code: "en", label: "EN" },
+  { code: "ja", label: "JA" },
+];
+
 export interface PrivacyPolicySection {
   heading: string;
   body: string;

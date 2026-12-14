@@ -6,12 +6,13 @@ import type { Messages } from "@/lib/i18n";
 import { BrandMark } from "./BrandMark";
 import { Footer } from "./Footer";
 import { GoogleSignInButton } from "./GoogleSignInButton";
+import { LocaleMenu } from "./LocaleMenu";
 
 interface LandingHomeProps {
   locale: Locale;
   messages: Messages;
   onSignIn: () => void;
-  onToggleLocale: () => void;
+  onSelectLocale: (locale: Locale) => void;
 }
 
 const THUMBS_UP_PATH =
@@ -24,7 +25,7 @@ export function LandingHome({
   locale,
   messages,
   onSignIn,
-  onToggleLocale,
+  onSelectLocale,
 }: LandingHomeProps) {
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -97,34 +98,11 @@ export function LandingHome({
           </span>
         </div>
 
-        <button
-          type="button"
-          onClick={onToggleLocale}
-          aria-label={messages.languageToggleLabel}
-          className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs hover:bg-[var(--surface)]"
-        >
-          <span
-            className={
-              locale === "en"
-                ? "font-medium text-[var(--fg)]"
-                : "text-[var(--muted)]"
-            }
-          >
-            EN
-          </span>
-          <span aria-hidden="true" className="text-white/20">
-            /
-          </span>
-          <span
-            className={
-              locale === "ja"
-                ? "font-medium text-[var(--fg)]"
-                : "text-[var(--muted)]"
-            }
-          >
-            日本語
-          </span>
-        </button>
+        <LocaleMenu
+          locale={locale}
+          label={messages.languageToggleLabel}
+          onSelect={onSelectLocale}
+        />
       </header>
 
       <main className="relative z-10 mx-auto flex w-full max-w-3xl flex-1 flex-col justify-center px-6 pb-20">
