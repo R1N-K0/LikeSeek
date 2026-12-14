@@ -4,16 +4,25 @@ import { ServiceWorkerRegister } from "@/components/ServiceWorkerRegister";
 import "./globals.css";
 
 const APP_TITLE = "LikeSeek";
+const HOME_TITLE = "LikeSeek — Search Your Liked YouTube Videos";
 const APP_DESCRIPTION =
-  "Search your liked YouTube videos instantly. Fast, local-first PWA.";
+  "Search your liked YouTube videos instantly by title or channel. Fast, local-first PWA.";
 
 export const metadata: Metadata = {
   title: {
-    default: APP_TITLE,
+    default: HOME_TITLE,
     template: "%s — LikeSeek",
   },
   description: APP_DESCRIPTION,
   applicationName: APP_TITLE,
+  keywords: [
+    "YouTube",
+    "liked videos",
+    "search liked YouTube videos",
+    "YouTube likes search",
+    "PWA",
+    "LikeSeek",
+  ],
   robots: {
     index: true,
     follow: true,
@@ -21,14 +30,14 @@ export const metadata: Metadata = {
   openGraph: {
     type: "website",
     siteName: APP_TITLE,
-    title: APP_TITLE,
+    title: HOME_TITLE,
     description: APP_DESCRIPTION,
     locale: "en_US",
     alternateLocale: ["ja_JP"],
   },
   twitter: {
     card: "summary",
-    title: APP_TITLE,
+    title: HOME_TITLE,
     description: APP_DESCRIPTION,
   },
   appleWebApp: {
