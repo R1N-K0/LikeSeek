@@ -53,7 +53,10 @@ export function PrivacyPolicyView() {
           <h1 className="text-xl font-semibold tracking-tight">
             {privacy.title}
           </h1>
-          <p className="mt-2 text-sm leading-relaxed text-[var(--muted)]">
+          <p className="mt-1 text-xs text-[var(--muted)]">
+            {privacy.lastUpdated}
+          </p>
+          <p className="mt-3 text-sm leading-relaxed text-[var(--muted)]">
             {privacy.intro}
           </p>
         </div>
@@ -90,12 +93,32 @@ export function PrivacyPolicyView() {
           </li>
           <li>
             <a
-              href="https://myaccount.google.com/permissions"
+              href="https://developers.google.com/terms/api-services-user-data-policy"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline underline-offset-2 hover:text-[var(--fg)]"
+            >
+              {privacy.googleApiUserDataPolicyLabel}
+            </a>
+          </li>
+          <li>
+            <a
+              href="https://security.google.com/settings/security/permissions"
               target="_blank"
               rel="noopener noreferrer"
               className="underline underline-offset-2 hover:text-[var(--fg)]"
             >
               {privacy.googleSecurityLabel}
+            </a>
+          </li>
+          <li>
+            <a
+              href="https://github.com/R1N-K0/LikeSeek/issues"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline underline-offset-2 hover:text-[var(--fg)]"
+            >
+              {privacy.contactLabel}
             </a>
           </li>
         </ul>

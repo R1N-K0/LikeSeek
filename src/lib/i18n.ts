@@ -37,12 +37,15 @@ export interface Messages {
   };
   privacy: {
     title: string;
+    lastUpdated: string;
     backToApp: string;
     intro: string;
     sections: readonly PrivacyPolicySection[];
     googlePrivacyLabel: string;
+    googleApiUserDataPolicyLabel: string;
     youtubeTermsLabel: string;
     googleSecurityLabel: string;
+    contactLabel: string;
   };
 }
 
@@ -86,30 +89,37 @@ export const MESSAGES: Record<Locale, Messages> = {
     },
     privacy: {
       title: "Privacy Policy",
+      lastUpdated: "Last updated: December 14, 2026",
       backToApp: "Back to LikeSeek",
       intro:
-        "LikeSeek helps you search videos you have liked on YouTube. It is built to store your data locally on your own device and collect as little information as possible.",
+        "LikeSeek lets you search videos you have liked on YouTube. This policy explains what information we access, how it is used, and how you can remove it.",
       sections: [
         {
-          heading: "Data We Access",
-          body: "When you sign in with Google, LikeSeek requests read-only access to your YouTube account (youtube.readonly) solely to retrieve the metadata of your liked videos: video ID, title, channel ID, channel name, thumbnail URL, and publication date.",
+          heading: "Information We Access",
+          body: "When you sign in with Google, LikeSeek requests read-only access to your YouTube account to retrieve your liked videos (title, channel name, thumbnail, and publication date) and your basic YouTube profile (channel name, handle, and profile picture) for display in the app.",
         },
         {
-          heading: "Where Your Data Lives",
-          body: "Your liked video metadata is stored exclusively in your browser's local IndexedDB storage. LikeSeek does not operate a cloud database and never stores your video list on its servers. Server routes act strictly as stateless proxies so OAuth tokens remain inside encrypted httpOnly cookies and are never exposed to browser JavaScript.",
+          heading: "How We Use & Store Information",
+          body: "This information is used solely to display and search your liked videos on your device. Your video list is saved only in your browser and is never stored on our servers. We do not sell, rent, share, or use your data for advertising, analytics, or AI/machine learning training, and no human reviews your data.",
         },
         {
           heading: "Data Refresh & Deletion",
-          body: "Cached video metadata is periodically refreshed via full synchronization to stay current with YouTube API policies. Signing out immediately destroys your session and wipes all locally cached videos. You can also clear cached data at any time using the Clear cache button, or revoke LikeSeek's access from your Google Security Settings.",
+          body: "Saved video data is refreshed automatically at least every 7 days, and videos you have unliked or that are no longer available are removed. Signing out or selecting Clear cache immediately deletes all saved video data from your device. You can also revoke LikeSeek's access at any time from your Google Security Settings.",
         },
         {
-          heading: "Third-Party Services",
-          body: "LikeSeek uses YouTube API Services. By using LikeSeek, you are also agreeing to be bound by the YouTube Terms of Service and the Google Privacy Policy.",
+          heading: "YouTube & Google Policies",
+          body: "LikeSeek uses YouTube API Services. By using LikeSeek, you agree to the YouTube Terms of Service and the Google Privacy Policy. LikeSeek's use and transfer of information received from Google APIs to any other app adheres to the Google API Services User Data Policy, including the Limited Use requirements.",
+        },
+        {
+          heading: "Contact",
+          body: "If you have questions or requests regarding privacy, please reach out via GitHub Issues using the link below.",
         },
       ],
       googlePrivacyLabel: "Google Privacy Policy",
+      googleApiUserDataPolicyLabel: "Google API Services User Data Policy",
       youtubeTermsLabel: "YouTube Terms of Service",
       googleSecurityLabel: "Google Security Settings (Revoke Access)",
+      contactLabel: "Contact (GitHub Issues)",
     },
   },
   ja: {
@@ -152,30 +162,37 @@ export const MESSAGES: Record<Locale, Messages> = {
     },
     privacy: {
       title: "プライバシーポリシー",
+      lastUpdated: "最終更新日: 2026年12月14日",
       backToApp: "LikeSeek に戻る",
       intro:
-        "LikeSeek は、YouTube で高評価した動画をすばやく検索するためのアプリです。動画データはすべてお使いの端末内にローカル保存し、不要な個人情報を収集しない設計になっています。",
+        "LikeSeek は、YouTube で高評価した動画を検索するためのアプリです。本ポリシーでは、取得する情報、利用目的、削除方法について説明します。",
       sections: [
         {
-          heading: "アクセスするデータ",
-          body: "Google ログイン時、LikeSeek は高評価動画のメタデータ（動画ID・タイトル・チャンネルID・チャンネル名・サムネイルURL・公開日）を取得するためだけに、読み取り専用スコープ（youtube.readonly）を要求します。",
+          heading: "取得する情報",
+          body: "Google アカウントでログインすると、YouTube の読み取り専用権限を使用して、高評価した動画の情報（タイトル・チャンネル名・サムネイル・公開日）およびアプリ内の表示に必要なチャンネル情報（チャンネル名・ハンドル・プロフィール画像）を取得します。",
         },
         {
-          heading: "データの保存場所と保護",
-          body: "取得した動画メタデータはすべてお使いのブラウザの IndexedDB にのみ保存されます。LikeSeek はクラウドデータベースを持たず、サーバー上に動画一覧を保存することはありません。OAuth トークンはサーバー側の暗号化 httpOnly Cookie のみで管理され、ブラウザの JavaScript には一切露出しません。",
+          heading: "利用目的と保存方法",
+          body: "取得した情報は、お使いの端末上で高評価動画を表示・検索するためだけに使用します。動画一覧はお使いのブラウザ内にのみ保存され、サーバーには保存されません。データの販売、第三者への提供、広告・分析・AI 学習への利用、および人手による閲覧は一切行いません。",
         },
         {
           heading: "データの更新と削除",
-          body: "保存された動画データは YouTube API ポリシーに準拠するため定期的に最新化されます。ログアウトするとセッションが破棄され、端末内の動画キャッシュも即時削除されます。また「キャッシュ削除」ボタンからいつでも削除でき、Google セキュリティ設定からアプリへのアクセス権限を取り消すこともできます。",
+          body: "端末内に保存された動画情報は少なくとも 7 日ごとに自動更新され、高評価を解除した動画や非公開になった動画は削除されます。ログアウトまたは「キャッシュ削除」を実行すると、端末内の動画データは即座に消去されます。また、Google セキュリティ設定からいつでも本アプリのアクセス権限を取り消せます。",
         },
         {
-          heading: "外部サービスについて",
-          body: "LikeSeek は YouTube API サービスを利用しています。本アプリを利用することで、YouTube 利用規約および Google プライバシーポリシーにも同意したものとみなされます。",
+          heading: "YouTube・Google の規約への準拠",
+          body: "LikeSeek は YouTube API サービスを利用しています。本アプリを利用することで、YouTube 利用規約および Google プライバシーポリシーに同意したものとみなされます。Google API から受け取った情報の利用および他アプリへの転送は、制限付き使用の要件を含め、Google API Services User Data Policy に準拠します。",
+        },
+        {
+          heading: "お問い合わせ",
+          body: "プライバシーに関するご質問やご要望は、以下の GitHub Issues よりお問い合わせください。",
         },
       ],
       googlePrivacyLabel: "Google プライバシーポリシー",
+      googleApiUserDataPolicyLabel: "Google API Services User Data Policy",
       youtubeTermsLabel: "YouTube 利用規約",
       googleSecurityLabel: "Google セキュリティ設定（アクセス権限の取り消し）",
+      contactLabel: "お問い合わせ（GitHub Issues）",
     },
   },
 };
