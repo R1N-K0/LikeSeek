@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { PrivacyPolicyView } from "@/components/PrivacyPolicyView";
 
 export const metadata: Metadata = {
-  title: "Privacy Policy — LikeSeek",
+  title: "Privacy Policy",
   description: "How LikeSeek accesses, stores, and deletes your YouTube liked video metadata.",
 };
 

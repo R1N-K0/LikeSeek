@@ -3,13 +3,37 @@ import type { ReactNode } from "react";
 import { ServiceWorkerRegister } from "@/components/ServiceWorkerRegister";
 import "./globals.css";
 
+const APP_TITLE = "LikeSeek";
+const APP_DESCRIPTION =
+  "Search your liked YouTube videos instantly. Fast, local-first PWA.";
+
 export const metadata: Metadata = {
-  title: "LikeSeek",
-  description: "Find the YouTube videos you liked. Nothing more.",
-  applicationName: "LikeSeek",
+  title: {
+    default: APP_TITLE,
+    template: "%s — LikeSeek",
+  },
+  description: APP_DESCRIPTION,
+  applicationName: APP_TITLE,
+  robots: {
+    index: true,
+    follow: true,
+  },
+  openGraph: {
+    type: "website",
+    siteName: APP_TITLE,
+    title: APP_TITLE,
+    description: APP_DESCRIPTION,
+    locale: "en_US",
+    alternateLocale: ["ja_JP"],
+  },
+  twitter: {
+    card: "summary",
+    title: APP_TITLE,
+    description: APP_DESCRIPTION,
+  },
   appleWebApp: {
     capable: true,
-    title: "LikeSeek",
+    title: APP_TITLE,
     statusBarStyle: "black-translucent",
   },
   icons: {
