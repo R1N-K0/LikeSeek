@@ -80,6 +80,7 @@ describe("IndexedDB persistence (db.ts)", () => {
     expect(await getSyncMeta()).toEqual({
       accountKey: null,
       lastFullSyncAt: null,
+      lastSyncedAt: null,
     });
 
     await setSyncMeta({ accountKey: "acct-hash-1" });
@@ -87,6 +88,7 @@ describe("IndexedDB persistence (db.ts)", () => {
     expect(await getSyncMeta()).toEqual({
       accountKey: "acct-hash-1",
       lastFullSyncAt: 123456789,
+      lastSyncedAt: null,
     });
 
     await upsertVideos([makeVideo("aaaaaaaaaaa", 1, 1000)]);
@@ -96,6 +98,7 @@ describe("IndexedDB persistence (db.ts)", () => {
     expect(await getSyncMeta()).toEqual({
       accountKey: null,
       lastFullSyncAt: null,
+      lastSyncedAt: null,
     });
   });
 });

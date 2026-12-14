@@ -18,6 +18,7 @@ export function LikeSeekApp() {
   const {
     videos,
     authStatus,
+    channel,
     syncState,
     signIn: handleSignIn,
     switchAccount,
@@ -115,6 +116,7 @@ export function LikeSeekApp() {
       <TopBar
         messages={messages}
         authStatus={authStatus}
+        channel={channel}
         syncStatus={syncState.status}
         hasCachedVideos={videos.length > 0}
         searchSlot={

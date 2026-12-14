@@ -17,14 +17,14 @@ export interface Messages {
   noResults: string;
   sortLabel: string;
   sortOptions: Record<SortOrder, string>;
-  showMore: string;
   signInWithGoogle: string;
   signOut: string;
   switchAccount: string;
+  manageGoogleAccount: string;
   reauthenticate: string;
   syncNow: string;
   syncingLabel: string;
-  settingsLabel: string;
+  accountMenuLabel: string;
   clearLocalData: string;
   clearLocalDataConfirm: string;
   authExpiredMessage: string;
@@ -58,18 +58,18 @@ export const MESSAGES: Record<Locale, Messages> = {
     noResults: "No videos found",
     sortLabel: "Sort order",
     sortOptions: {
-      default: "Default",
+      default: "Recently liked",
       publishedDesc: "Published: Newest",
       publishedAsc: "Published: Oldest",
     },
-    showMore: "Show more",
     signInWithGoogle: "Sign in with Google",
     signOut: "Sign out",
     switchAccount: "Switch account",
+    manageGoogleAccount: "Manage your Google Account",
     reauthenticate: "Sign in again",
     syncNow: "Refresh",
     syncingLabel: "Refreshing",
-    settingsLabel: "Settings",
+    accountMenuLabel: "Account",
     clearLocalData: "Clear cache",
     clearLocalDataConfirm: "Clear all cached videos on this device?",
     authExpiredMessage:
@@ -125,18 +125,18 @@ export const MESSAGES: Record<Locale, Messages> = {
     noResults: "該当する動画が見つかりません",
     sortLabel: "並び順",
     sortOptions: {
-      default: "標準",
+      default: "いいねした順",
       publishedDesc: "公開日が新しい順",
       publishedAsc: "公開日が古い順",
     },
-    showMore: "もっと見る",
     signInWithGoogle: "Google でログイン",
     signOut: "ログアウト",
-    switchAccount: "アカウント切り替え",
+    switchAccount: "アカウントを切り替える",
+    manageGoogleAccount: "Google アカウントを管理",
     reauthenticate: "再ログイン",
     syncNow: "更新",
     syncingLabel: "更新中",
-    settingsLabel: "設定",
+    accountMenuLabel: "アカウント",
     clearLocalData: "キャッシュ削除",
     clearLocalDataConfirm: "この端末に保存されたキャッシュを削除しますか？",
     authExpiredMessage:

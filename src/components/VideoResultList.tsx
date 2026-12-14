@@ -1,5 +1,7 @@
 "use client";
 
+import { useEffect, useRef, useState } from "react";
+import { ArrowUpDown, Check, Loader2 } from "lucide-react";
 import type { Locale, SortOrder, VideoRecord } from "@/types/video";
 import {
   formatDuration,
@@ -17,7 +19,7 @@ const SKELETON_ROWS = [0, 1, 2, 3, 4, 5, 6, 7];
 
 interface VideoResultListProps {
   videos: readonly VideoRecord[];
-  /** Total number of matches (may exceed `videos.length` when paged). */
+  /** Total number of matches (may exceed `videos.length` when incrementally revealed). */
   totalCount: number;
   hasQuery: boolean;
   isInitialLoading: boolean;
@@ -41,6 +43,50 @@ export function VideoResultList({
   locale,
   messages,
 }: VideoResultListProps) {
+  const [sortOpen, setSortOpen] = useState(false);
+  const sortMenuRef = useRef<HTMLDivElement>(null);
+  const sentinelRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!sortOpen) return;
+
+    const handlePointerDown = (event: MouseEvent) => {
+      if (
+        sortMenuRef.current &&
+        !sortMenuRef.current.contains(event.target as Node)
+      ) {
+        setSortOpen(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setSortOpen(false);
+    };
+
+    document.addEventListener("mousedown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [sortOpen]);
+
+  useEffect(() => {
+    if (!hasMore) return;
+    const target = sentinelRef.current;
+    if (!target || typeof IntersectionObserver === "undefined") return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          onShowMore();
+        }
+      },
+      { rootMargin: "240px" },
+    );
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, [hasMore, onShowMore, videos.length]);
+
   if (isInitialLoading && totalCount === 0) {
     return (
       <div
@@ -76,18 +122,53 @@ export function VideoResultList({
         <p className="text-xs text-[var(--muted)]">
           {messages.resultCount(totalCount)}
         </p>
-        <select
-          value={sort}
-          onChange={(e) => onSortChange(e.target.value as SortOrder)}
-          aria-label={messages.sortLabel}
-          className="rounded-lg border border-[var(--border)] bg-[var(--bg)] px-2.5 py-1 text-xs text-[var(--muted)] focus:border-[var(--accent)] focus:text-[var(--fg)] focus:outline-none"
-        >
-          {SORT_ORDERS.map((order) => (
-            <option key={order} value={order}>
-              {messages.sortOptions[order]}
-            </option>
-          ))}
-        </select>
+
+        <div ref={sortMenuRef} className="relative">
+          <button
+            type="button"
+            onClick={() => setSortOpen((prev) => !prev)}
+            aria-label={`${messages.sortLabel}: ${messages.sortOptions[sort]}`}
+            aria-haspopup="menu"
+            aria-expanded={sortOpen}
+            title={`${messages.sortLabel}: ${messages.sortOptions[sort]}`}
+            className="flex h-8 w-8 items-center justify-center rounded-full text-[var(--muted)] hover:bg-[var(--surface)] hover:text-[var(--fg)]"
+          >
+            <ArrowUpDown className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+
+          {sortOpen && (
+            <div
+              role="menu"
+              aria-label={messages.sortLabel}
+              className="absolute right-0 z-20 mt-1 w-44 rounded-xl border border-[var(--border)] bg-[var(--bg)] p-1.5 shadow-sm"
+            >
+              {SORT_ORDERS.map((order) => {
+                const active = order === sort;
+                return (
+                  <button
+                    key={order}
+                    type="button"
+                    role="menuitemradio"
+                    aria-checked={active}
+                    onClick={() => {
+                      onSortChange(order);
+                      setSortOpen(false);
+                    }}
+                    className="flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs text-[var(--fg)] hover:bg-[var(--surface)]"
+                  >
+                    <span>{messages.sortOptions[order]}</span>
+                    {active ? (
+                      <Check
+                        className="h-3.5 w-3.5 shrink-0 text-[var(--accent)]"
+                        aria-hidden="true"
+                      />
+                    ) : null}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
       </div>
 
       <ul className="divide-y divide-[var(--border)]">
@@ -144,14 +225,13 @@ export function VideoResultList({
       </ul>
 
       {hasMore && (
-        <div className="mt-5 flex justify-center">
-          <button
-            type="button"
-            onClick={onShowMore}
-            className="rounded-full border border-[var(--border)] bg-[var(--bg)] px-5 py-2 text-xs font-medium text-[var(--fg)] hover:bg-[var(--surface)]"
-          >
-            {messages.showMore}
-          </button>
+        <div
+          ref={sentinelRef}
+          role="status"
+          aria-label={messages.syncingLabel}
+          className="flex justify-center py-6"
+        >
+          <Loader2 className="h-4 w-4 animate-spin text-[var(--muted)]" />
         </div>
       )}
     </section>

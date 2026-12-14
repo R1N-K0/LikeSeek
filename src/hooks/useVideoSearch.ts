@@ -1,6 +1,12 @@
-import { useCallback, useMemo, useState, useSyncExternalStore } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import type { SortOrder, VideoRecord } from "@/types/video";
-import { searchVideos, sortVideos } from "@/lib/search";
+import { prewarmSearchCache, searchVideos, sortVideos } from "@/lib/search";
 
 export const RESULTS_PAGE_SIZE = 50;
 
@@ -11,7 +17,7 @@ export interface VideoSearchState {
   hasQuery: boolean;
   sort: SortOrder;
   setSort: (sort: SortOrder) => void;
-  /** Visible slice of sorted matches (first 50, +50 per "Show more"). */
+  /** Visible slice of sorted matches (first 50, +50 as user scrolls). */
   results: readonly VideoRecord[];
   /** Total number of matches. */
   totalCount: number;
@@ -56,7 +62,7 @@ function subscribeSort(listener: () => void): () => void {
 
 const getServerSort = (): SortOrder => "default";
 
-/** Local search query, persisted sort order, and "Show more" paging. */
+/** Local search query, persisted sort order, and incremental paging. */
 export function useVideoSearch(
   videos: readonly VideoRecord[],
 ): VideoSearchState {
@@ -64,10 +70,26 @@ export function useVideoSearch(
   const sort = useSyncExternalStore(subscribeSort, readSort, getServerSort);
   const hasQuery = query.trim().length > 0;
 
+  // Pre-warm normalized haystacks during idle time so even the first keystroke is instant.
+  useEffect(() => {
+    if (videos.length === 0) return;
+    if (typeof window.requestIdleCallback === "function") {
+      const id = window.requestIdleCallback(() => prewarmSearchCache(videos));
+      return () => window.cancelIdleCallback(id);
+    }
+    const timer = window.setTimeout(() => prewarmSearchCache(videos), 0);
+    return () => window.clearTimeout(timer);
+  }, [videos]);
+
+  // Sort once per [videos, sort] change; searchVideos preserves input order so typing never re-sorts.
+  const sortedVideos = useMemo(
+    () => sortVideos(videos, sort),
+    [videos, sort],
+  );
+
   const matches = useMemo(
-    () =>
-      sortVideos(hasQuery ? searchVideos(videos, query) : videos, sort),
-    [hasQuery, videos, query, sort],
+    () => (hasQuery ? searchVideos(sortedVideos, query) : sortedVideos),
+    [hasQuery, sortedVideos, query],
   );
 
   // Visible count resets to one page whenever the trimmed query or sort changes.

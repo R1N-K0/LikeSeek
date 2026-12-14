@@ -6,7 +6,13 @@ interface CachedHaystack {
   haystack: string;
 }
 
+interface CachedTimestamp {
+  publishedAt: string;
+  ts: number;
+}
+
 const haystackCache = new WeakMap<VideoRecord, CachedHaystack>();
+const timestampCache = new WeakMap<VideoRecord, CachedTimestamp>();
 
 /**
  * Folds full-width Katakana (ァ–ヶ, U+30A1–U+30F6) to Hiragana (ぁ–ゖ, U+3041–U+3096).
@@ -54,9 +60,30 @@ function getNormalizedHaystack(video: VideoRecord): string {
   return haystack;
 }
 
+function getPublishedTimestamp(video: VideoRecord): number {
+  const cached = timestampCache.get(video);
+  if (cached && cached.publishedAt === video.publishedAt) {
+    return cached.ts;
+  }
+  const ts = Date.parse(video.publishedAt) || 0;
+  timestampCache.set(video, { publishedAt: video.publishedAt, ts });
+  return ts;
+}
+
+/**
+ * Pre-populates the WeakMap normalization cache once after records load so
+ * even the very first keystroke runs in ~1–2 ms.
+ */
+export function prewarmSearchCache(videos: readonly VideoRecord[]): void {
+  for (let i = 0; i < videos.length; i++) {
+    const video = videos[i];
+    if (video) getNormalizedHaystack(video);
+  }
+}
+
 /**
  * Local EN/JA multi-keyword AND substring search across `title` and `channelTitle`.
- * Uses pre-normalized cached haystacks and plain `.includes()` (zero RegExp / zero ReDoS).
+ * Preserves input ordering and uses plain `.includes()` (zero RegExp / zero ReDoS).
  */
 export function searchVideos(
   videos: readonly VideoRecord[],
@@ -97,14 +124,14 @@ export function sortVideos(
   const sorted = [...videos];
   switch (order) {
     case "publishedDesc":
-      return sorted.sort((a, b) => compareDate(b.publishedAt, a.publishedAt));
+      return sorted.sort(
+        (a, b) => getPublishedTimestamp(b) - getPublishedTimestamp(a),
+      );
     case "publishedAsc":
-      return sorted.sort((a, b) => compareDate(a.publishedAt, b.publishedAt));
+      return sorted.sort(
+        (a, b) => getPublishedTimestamp(a) - getPublishedTimestamp(b),
+      );
     default:
       return sorted.sort((a, b) => b.likedRank - a.likedRank);
   }
-}
-
-function compareDate(a: string, b: string): number {
-  return (Date.parse(a) || 0) - (Date.parse(b) || 0);
 }

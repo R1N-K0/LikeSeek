@@ -84,12 +84,13 @@ export async function deleteStaleVideos(seenBeforeMs: number): Promise<number> {
 export async function getSyncMeta(): Promise<SyncMeta> {
   const db = getDb();
   if (!db) {
-    return { accountKey: null, lastFullSyncAt: null };
+    return { accountKey: null, lastFullSyncAt: null, lastSyncedAt: null };
   }
   const row = await db.meta.get(SYNC_META_KEY);
   return {
     accountKey: row?.accountKey ?? null,
     lastFullSyncAt: row?.lastFullSyncAt ?? null,
+    lastSyncedAt: row?.lastSyncedAt ?? null,
   };
 }
 
@@ -108,6 +109,10 @@ export async function setSyncMeta(patch: Partial<SyncMeta>): Promise<void> {
         patch.lastFullSyncAt !== undefined
           ? patch.lastFullSyncAt
           : (current?.lastFullSyncAt ?? null),
+      lastSyncedAt:
+        patch.lastSyncedAt !== undefined
+          ? patch.lastSyncedAt
+          : (current?.lastSyncedAt ?? null),
     });
   });
 }

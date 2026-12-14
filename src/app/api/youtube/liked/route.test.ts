@@ -92,6 +92,7 @@ describe("GET /api/youtube/liked", () => {
     const setCookie = res.headers.get("set-cookie") ?? "";
     expect(setCookie).toContain("authjs.session-token=encrypted-jwt");
     expect(setCookie.toLowerCase()).toContain("httponly");
+    expect(setCookie.toLowerCase()).toContain("max-age=2592000");
   });
 
   it("maps QUOTA_EXCEEDED from YouTubeApiError to 429 with no-store", async () => {

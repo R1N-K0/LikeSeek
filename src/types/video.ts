@@ -1,5 +1,13 @@
 export type Locale = "en" | "ja";
 
+/** Public YouTube channel identity shown in the account menu (no email or raw Google ID). */
+export interface YouTubeChannelProfile {
+  name: string;
+  handle?: string;
+  /** `https://yt3.ggpht.com/...` or `https://yt3.googleusercontent.com/...` only; "" if absent */
+  avatarUrl: string;
+}
+
 /** Video metadata as mapped from the YouTube API (server -> client payload). */
 export interface LikedVideo {
   videoId: string;
@@ -35,6 +43,8 @@ export interface SyncMeta {
   accountKey: string | null;
   /** Epoch ms of the last successful full reconciliation sync. */
   lastFullSyncAt: number | null;
+  /** Epoch ms of the last successful sync (used to throttle repeated app-open syncs). */
+  lastSyncedAt?: number | null;
 }
 
 export type AuthStatus =

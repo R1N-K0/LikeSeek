@@ -6,7 +6,7 @@ const cspDirectives = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' https://i.ytimg.com",
+  "img-src 'self' https://i.ytimg.com https://yt3.ggpht.com https://yt3.googleusercontent.com",
   "connect-src 'self'",
   "font-src 'self'",
   "frame-ancestors 'none'",
@@ -20,6 +20,10 @@ const securityHeaders = [
   { key: "X-Frame-Options", value: "DENY" },
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  {
+    key: "Permissions-Policy",
+    value: "camera=(), microphone=(), geolocation=()",
+  },
 ];
 
 const nextConfig: NextConfig = {

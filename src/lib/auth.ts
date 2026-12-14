@@ -3,6 +3,8 @@ import NextAuth from "next-auth";
 import Google from "next-auth/providers/google";
 import { encode, getToken, type JWT } from "next-auth/jwt";
 import type { NextRequest } from "next/server";
+import type { YouTubeChannelProfile } from "@/types/video";
+import { fetchMyYouTubeChannel } from "./youtube";
 
 export const YOUTUBE_READONLY_SCOPE =
   "https://www.googleapis.com/auth/youtube.readonly";
@@ -15,6 +17,7 @@ const PLAIN_COOKIE_NAME = "authjs.session-token";
 declare module "next-auth" {
   interface Session {
     accountKey?: string;
+    channel?: YouTubeChannelProfile | null;
     error?: "RefreshTokenError";
   }
 }
@@ -22,6 +25,8 @@ declare module "next-auth" {
 declare module "next-auth/jwt" {
   interface JWT {
     accountKey?: string;
+    channel?: YouTubeChannelProfile | null;
+    channelChecked?: boolean;
     accessToken?: string;
     refreshToken?: string;
     expiresAt?: number;
@@ -83,6 +88,7 @@ export async function refreshGoogleAccessToken(
         refresh_token: token.refreshToken,
       }),
       cache: "no-store",
+      signal: AbortSignal.timeout(10_000),
     });
 
     if (!response.ok) {
@@ -102,6 +108,8 @@ export async function refreshGoogleAccessToken(
 
     return {
       accountKey: token.accountKey,
+      channel: token.channel,
+      channelChecked: token.channelChecked,
       accessToken: refreshed.access_token,
       refreshToken: refreshed.refresh_token ?? token.refreshToken,
       expiresAt: Date.now() + refreshed.expires_in * 1000,
@@ -114,10 +122,12 @@ export async function refreshGoogleAccessToken(
   }
 }
 
-export function isAccessTokenFresh(
-  token: Pick<JWT, "accessToken" | "expiresAt" | "error">,
+export function isAccessTokenFresh<
+  T extends Pick<JWT, "accessToken" | "expiresAt" | "error">,
+>(
+  token: T,
   nowMs: number = Date.now(),
-): token is { accessToken: string; expiresAt: number } {
+): token is T & { accessToken: string; expiresAt: number } {
   return (
     token.error !== "RefreshTokenError" &&
     typeof token.accessToken === "string" &&
@@ -151,10 +161,15 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           typeof account.expires_at === "number"
             ? account.expires_at * 1000
             : Date.now() + 3600 * 1000;
+        const channel = account.access_token
+          ? await fetchMyYouTubeChannel(account.access_token)
+          : null;
 
-        // Keep JWT minimal: never store email, name, picture, or raw Google sub.
+        // Keep JWT minimal: never store email or raw Google sub.
         return {
           accountKey,
+          channel,
+          channelChecked: true,
           accessToken: account.access_token,
           refreshToken: account.refresh_token ?? token.refreshToken,
           expiresAt,
@@ -164,21 +179,32 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       if (token.error === "RefreshTokenError") {
         return {
           accountKey: token.accountKey,
+          channel: token.channel,
+          channelChecked: token.channelChecked,
           error: "RefreshTokenError",
         };
       }
 
       if (isAccessTokenFresh(token)) {
+        if (!token.channelChecked) {
+          const channel = await fetchMyYouTubeChannel(token.accessToken);
+          return {
+            ...token,
+            channel,
+            channelChecked: true,
+          };
+        }
         return token;
       }
 
       return refreshGoogleAccessToken(token);
     },
     async session({ session, token }) {
-      // Never expose OAuth tokens, raw Google ID, or personal profile fields to browser JS.
+      // Never expose OAuth tokens, raw Google ID, or email to browser JS.
       return {
         expires: session.expires,
         accountKey: token.accountKey,
+        channel: token.channel ?? null,
         ...(token.error ? { error: token.error } : {}),
       };
     },

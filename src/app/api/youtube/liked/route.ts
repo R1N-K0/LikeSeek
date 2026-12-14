@@ -11,6 +11,8 @@ import {
 
 export const dynamic = "force-dynamic";
 
+const SESSION_COOKIE_MAX_AGE_SECONDS = 30 * 24 * 60 * 60;
+
 function attachSessionCookie(
   response: NextResponse,
   cookie?: RefreshedSessionCookie,
@@ -21,6 +23,7 @@ function attachSessionCookie(
     sameSite: "lax",
     path: "/",
     secure: cookie.secure,
+    maxAge: SESSION_COOKIE_MAX_AGE_SECONDS,
   });
   return response;
 }

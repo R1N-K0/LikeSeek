@@ -16,6 +16,7 @@ import {
 } from "./db";
 
 export const FULL_SYNC_INTERVAL_MS = 7 * 24 * 60 * 60 * 1000;
+export const AUTO_SYNC_COOLDOWN_MS = 5 * 60 * 1000;
 const FULL_SYNC_BASE_RANK = 1_000_000_000;
 const MAX_PAGES_GUARD = 500;
 
@@ -42,9 +43,15 @@ export type SyncMode = "incremental" | "full";
 export interface SyncOptions {
   accountKey?: string | null;
   mode?: "auto" | SyncMode;
+  /** When true, skips the sync if a sync succeeded within `AUTO_SYNC_COOLDOWN_MS`. */
+  respectCooldown?: boolean;
+  signal?: AbortSignal;
   onProgress?: (fetchedCount: number) => void;
-  onPageSynced?: () => void;
-  fetchPage?: (pageToken?: string) => Promise<LikedVideosPageResponse>;
+  onPageSynced?: (pageIndex: number) => void;
+  fetchPage?: (
+    pageToken?: string,
+    signal?: AbortSignal,
+  ) => Promise<LikedVideosPageResponse>;
   now?: () => number;
 }
 
@@ -52,6 +59,8 @@ export interface SyncResult {
   mode: SyncMode;
   fetchedCount: number;
   removedCount: number;
+  aborted?: boolean;
+  skipped?: boolean;
 }
 
 interface ProxyErrorPayload {
@@ -70,6 +79,7 @@ function toSyncErrorCode(
 
 export async function fetchLikedVideosProxyPage(
   pageToken?: string,
+  signal?: AbortSignal,
   fetchImpl: typeof fetch = fetch,
 ): Promise<LikedVideosPageResponse> {
   const url = pageToken
@@ -82,8 +92,12 @@ export async function fetchLikedVideosProxyPage(
       method: "GET",
       cache: "no-store",
       credentials: "same-origin",
+      signal,
     });
-  } catch {
+  } catch (error) {
+    if (signal?.aborted) {
+      throw error;
+    }
     throw new SyncError("NETWORK_ERROR", "Network error while syncing");
   }
 
@@ -128,7 +142,7 @@ export async function reconcileAccount(
   if (hasLocalData) {
     await clearVideos();
   }
-  await setSyncMeta({ accountKey, lastFullSyncAt: null });
+  await setSyncMeta({ accountKey, lastFullSyncAt: null, lastSyncedAt: null });
   return { wiped: hasLocalData };
 }
 
@@ -154,9 +168,18 @@ async function executeSync(options: SyncOptions): Promise<SyncResult> {
   const fetchPage = options.fetchPage ?? fetchLikedVideosProxyPage;
   const now = options.now ?? Date.now;
   const requestedMode = options.mode ?? "auto";
+  const signal = options.signal;
+
+  if (signal?.aborted) {
+    return { mode: "incremental", fetchedCount: 0, removedCount: 0, aborted: true };
+  }
 
   if (options.accountKey) {
     await reconcileAccount(options.accountKey);
+  }
+
+  if (signal?.aborted) {
+    return { mode: "incremental", fetchedCount: 0, removedCount: 0, aborted: true };
   }
 
   const existing = await getAllVideos();
@@ -174,6 +197,22 @@ async function executeSync(options: SyncOptions): Promise<SyncResult> {
     meta.lastFullSyncAt === null ||
     now() - meta.lastFullSyncAt >= FULL_SYNC_INTERVAL_MS;
 
+  if (
+    options.respectCooldown &&
+    existingIds.size > 0 &&
+    !isFullDue &&
+    meta.lastSyncedAt !== null &&
+    meta.lastSyncedAt !== undefined &&
+    now() - meta.lastSyncedAt < AUTO_SYNC_COOLDOWN_MS
+  ) {
+    return {
+      mode: "incremental",
+      fetchedCount: 0,
+      removedCount: 0,
+      skipped: true,
+    };
+  }
+
   const mode: SyncMode =
     requestedMode === "full" ||
     (requestedMode === "auto" && (existingIds.size === 0 || isFullDue))
@@ -186,6 +225,7 @@ async function executeSync(options: SyncOptions): Promise<SyncResult> {
       maxExistingRank,
       fetchPage,
       now,
+      signal,
       onProgress: options.onProgress,
       onPageSynced: options.onPageSynced,
     });
@@ -196,6 +236,7 @@ async function executeSync(options: SyncOptions): Promise<SyncResult> {
     maxExistingRank,
     fetchPage,
     now,
+    signal,
     onProgress: options.onProgress,
     onPageSynced: options.onPageSynced,
   });
@@ -204,10 +245,14 @@ async function executeSync(options: SyncOptions): Promise<SyncResult> {
 async function runFullSync(params: {
   accountKey: string | null;
   maxExistingRank: number;
-  fetchPage: (pageToken?: string) => Promise<LikedVideosPageResponse>;
+  fetchPage: (
+    pageToken?: string,
+    signal?: AbortSignal,
+  ) => Promise<LikedVideosPageResponse>;
   now: () => number;
+  signal?: AbortSignal;
   onProgress?: (fetchedCount: number) => void;
-  onPageSynced?: () => void;
+  onPageSynced?: (pageIndex: number) => void;
 }): Promise<SyncResult> {
   const passStartedAt = params.now();
   const baseRank = Math.max(
@@ -221,9 +266,26 @@ async function runFullSync(params: {
   let fetchedCount = 0;
 
   for (let pageIndex = 0; pageIndex < MAX_PAGES_GUARD; pageIndex++) {
-    const page = await params.fetchPage(pageToken);
-    const records: VideoRecord[] = [];
+    if (params.signal?.aborted) {
+      return { mode: "full", fetchedCount, removedCount: 0, aborted: true };
+    }
 
+    let page: LikedVideosPageResponse;
+    try {
+      page = await params.fetchPage(pageToken, params.signal);
+    } catch (error) {
+      if (params.signal?.aborted) {
+        return { mode: "full", fetchedCount, removedCount: 0, aborted: true };
+      }
+      throw error;
+    }
+
+    // Never write to IndexedDB if sign-out / clearLocalData aborted sync mid-flight.
+    if (params.signal?.aborted) {
+      return { mode: "full", fetchedCount, removedCount: 0, aborted: true };
+    }
+
+    const records: VideoRecord[] = [];
     for (const item of page.items) {
       if (seenVideoIds.has(item.videoId)) continue;
       seenVideoIds.add(item.videoId);
@@ -238,7 +300,7 @@ async function runFullSync(params: {
     if (records.length > 0) {
       await upsertVideos(records);
       params.onProgress?.(fetchedCount);
-      params.onPageSynced?.();
+      params.onPageSynced?.(pageIndex);
     }
 
     if (!page.nextPageToken || seenPageTokens.has(page.nextPageToken)) {
@@ -248,11 +310,17 @@ async function runFullSync(params: {
     pageToken = page.nextPageToken;
   }
 
+  if (params.signal?.aborted) {
+    return { mode: "full", fetchedCount, removedCount: 0, aborted: true };
+  }
+
   // Sweep stale records ONLY after the entire full pass completed without error.
+  const completedAt = params.now();
   const removedCount = await deleteStaleVideos(passStartedAt);
   await setSyncMeta({
     ...(params.accountKey ? { accountKey: params.accountKey } : {}),
-    lastFullSyncAt: params.now(),
+    lastFullSyncAt: completedAt,
+    lastSyncedAt: completedAt,
   });
 
   return { mode: "full", fetchedCount, removedCount };
@@ -261,10 +329,14 @@ async function runFullSync(params: {
 async function runIncrementalSync(params: {
   existingIds: Set<string>;
   maxExistingRank: number;
-  fetchPage: (pageToken?: string) => Promise<LikedVideosPageResponse>;
+  fetchPage: (
+    pageToken?: string,
+    signal?: AbortSignal,
+  ) => Promise<LikedVideosPageResponse>;
   now: () => number;
+  signal?: AbortSignal;
   onProgress?: (fetchedCount: number) => void;
-  onPageSynced?: () => void;
+  onPageSynced?: (pageIndex: number) => void;
 }): Promise<SyncResult> {
   const passStartedAt = params.now();
   const seenVideoIds = new Set<string>();
@@ -274,9 +346,31 @@ async function runIncrementalSync(params: {
   let pageToken: string | undefined;
 
   for (let pageIndex = 0; pageIndex < MAX_PAGES_GUARD; pageIndex++) {
-    const page = await params.fetchPage(pageToken);
-    let pageHasNewVideo = false;
+    if (params.signal?.aborted) {
+      return {
+        mode: "incremental",
+        fetchedCount: collected.length,
+        removedCount: 0,
+        aborted: true,
+      };
+    }
 
+    let page: LikedVideosPageResponse;
+    try {
+      page = await params.fetchPage(pageToken, params.signal);
+    } catch (error) {
+      if (params.signal?.aborted) {
+        return {
+          mode: "incremental",
+          fetchedCount: collected.length,
+          removedCount: 0,
+          aborted: true,
+        };
+      }
+      throw error;
+    }
+
+    let pageHasNewVideo = false;
     for (const item of page.items) {
       if (!params.existingIds.has(item.videoId)) {
         pageHasNewVideo = true;
@@ -303,6 +397,15 @@ async function runIncrementalSync(params: {
     pageToken = page.nextPageToken;
   }
 
+  if (params.signal?.aborted) {
+    return {
+      mode: "incremental",
+      fetchedCount: collected.length,
+      removedCount: 0,
+      aborted: true,
+    };
+  }
+
   if (collected.length > 0) {
     const total = collected.length;
     const records: VideoRecord[] = collected.map((item, index) => ({
@@ -311,8 +414,10 @@ async function runIncrementalSync(params: {
       lastSeenAt: passStartedAt,
     }));
     await upsertVideos(records);
-    params.onPageSynced?.();
+    params.onPageSynced?.(0);
   }
+
+  await setSyncMeta({ lastSyncedAt: params.now() });
 
   return {
     mode: "incremental",

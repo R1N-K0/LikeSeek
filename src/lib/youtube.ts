@@ -2,13 +2,25 @@ import type {
   LikedVideo,
   LikedVideosPageResponse,
   SyncErrorCode,
+  YouTubeChannelProfile,
 } from "@/types/video";
 
 const YOUTUBE_PLAYLIST_ITEMS_ENDPOINT =
   "https://www.googleapis.com/youtube/v3/playlistItems";
+const YOUTUBE_CHANNELS_ENDPOINT =
+  "https://www.googleapis.com/youtube/v3/channels";
 const LIKED_PLAYLIST_ID = "LL";
+// Partial-response masks strip huge video/channel descriptions (~85-90% smaller payloads).
+const PLAYLIST_ITEMS_FIELDS =
+  "nextPageToken,items(snippet(title,videoOwnerChannelId,videoOwnerChannelTitle,resourceId/videoId,thumbnails(default/url,medium/url,high/url)),contentDetails(videoId,videoPublishedAt))";
+const CHANNEL_FIELDS =
+  "items(snippet(title,customUrl,thumbnails(default/url,medium/url)))";
 const VIDEO_ID_PATTERN = /^[a-zA-Z0-9_-]{11}$/;
 const PAGE_TOKEN_PATTERN = /^[A-Za-z0-9_-]{1,256}$/;
+const ALLOWED_AVATAR_HOSTS = new Set([
+  "yt3.ggpht.com",
+  "yt3.googleusercontent.com",
+]);
 
 const QUOTA_ERROR_REASONS = new Set([
   "quotaExceeded",
@@ -90,6 +102,93 @@ export function sanitizeThumbnailUrl(rawUrl: unknown): string {
   }
 }
 
+/** Allows only trusted YouTube channel avatar hosts over HTTPS; returns "" otherwise. */
+export function sanitizeAvatarUrl(rawUrl: unknown): string {
+  if (typeof rawUrl !== "string" || rawUrl.length === 0) return "";
+  try {
+    const parsed = new URL(rawUrl);
+    if (
+      parsed.protocol === "https:" &&
+      ALLOWED_AVATAR_HOSTS.has(parsed.hostname)
+    ) {
+      return parsed.toString();
+    }
+    return "";
+  } catch {
+    return "";
+  }
+}
+
+interface YouTubeChannelsApiResponse {
+  items?: Array<{
+    snippet?: {
+      title?: unknown;
+      customUrl?: unknown;
+      thumbnails?: {
+        default?: YouTubeThumbnail;
+        medium?: YouTubeThumbnail;
+      };
+    };
+  }>;
+}
+
+/**
+ * Fetches the authenticated user's own YouTube channel display name, handle, and avatar
+ * using the existing `youtube.readonly` scope (1 quota unit). Returns null on failure.
+ */
+export async function fetchMyYouTubeChannel(
+  accessToken: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<YouTubeChannelProfile | null> {
+  try {
+    const channelParams = new URLSearchParams({
+      part: "snippet",
+      mine: "true",
+      fields: CHANNEL_FIELDS,
+    });
+    const response = await fetchImpl(
+      `${YOUTUBE_CHANNELS_ENDPOINT}?${channelParams}`,
+      {
+        method: "GET",
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          Accept: "application/json",
+        },
+        cache: "no-store",
+        signal: AbortSignal.timeout(8_000),
+      },
+    );
+    if (!response.ok) return null;
+
+    const payload = (await response.json()) as YouTubeChannelsApiResponse;
+    const snippet = payload.items?.[0]?.snippet;
+    if (!snippet) return null;
+
+    const name = typeof snippet.title === "string" ? snippet.title.trim() : "";
+    if (!name) return null;
+
+    const rawHandle =
+      typeof snippet.customUrl === "string" ? snippet.customUrl.trim() : "";
+    const handle = rawHandle
+      ? rawHandle.startsWith("@")
+        ? rawHandle
+        : `@${rawHandle}`
+      : undefined;
+
+    const avatarUrl = sanitizeAvatarUrl(
+      snippet.thumbnails?.default?.url ?? snippet.thumbnails?.medium?.url,
+    );
+
+    return {
+      name,
+      ...(handle ? { handle } : {}),
+      avatarUrl,
+    };
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Validates and maps a YouTube `playlistItems.list` item (playlistId=LL) into `LikedVideo`.
  * Drops invalid video IDs and deleted/private/unavailable entries (which lack `videoOwnerChannelId`).
@@ -155,6 +254,7 @@ export async function fetchLikedVideosPage(
     part: "snippet,contentDetails",
     playlistId: LIKED_PLAYLIST_ID,
     maxResults: "50",
+    fields: PLAYLIST_ITEMS_FIELDS,
   });
   if (pageToken) {
     params.set("pageToken", pageToken);
@@ -171,6 +271,7 @@ export async function fetchLikedVideosPage(
           Accept: "application/json",
         },
         cache: "no-store",
+        signal: AbortSignal.timeout(10_000),
       },
     );
   } catch {

@@ -6,16 +6,21 @@ import {
   Globe,
   LogOut,
   RefreshCw,
-  Settings,
   Trash2,
+  User,
 } from "lucide-react";
-import type { AuthStatus, SyncStatus } from "@/types/video";
+import type {
+  AuthStatus,
+  SyncStatus,
+  YouTubeChannelProfile,
+} from "@/types/video";
 import type { Messages } from "@/lib/i18n";
 import { BrandMark } from "./BrandMark";
 
 interface TopBarProps {
   messages: Messages;
   authStatus: AuthStatus;
+  channel: YouTubeChannelProfile | null;
   syncStatus: SyncStatus;
   hasCachedVideos: boolean;
   searchSlot: ReactNode;
@@ -26,9 +31,40 @@ interface TopBarProps {
   onClearLocalData: () => void;
 }
 
+function AvatarCircle({
+  channel,
+  sizeClass,
+  iconClass,
+}: {
+  channel: YouTubeChannelProfile | null;
+  sizeClass: string;
+  iconClass: string;
+}) {
+  if (channel?.avatarUrl) {
+    return (
+      // Native img for trusted YouTube channel avatar (yt3.ggpht.com / yt3.googleusercontent.com)
+      // eslint-disable-next-line @next/next/no-img-element
+      <img
+        src={channel.avatarUrl}
+        alt=""
+        referrerPolicy="no-referrer"
+        className={`${sizeClass} rounded-full object-cover`}
+      />
+    );
+  }
+  return (
+    <span
+      className={`${sizeClass} flex items-center justify-center rounded-full bg-[var(--surface-hover)] text-[var(--muted)]`}
+    >
+      <User className={iconClass} aria-hidden="true" />
+    </span>
+  );
+}
+
 export function TopBar({
   messages,
   authStatus,
+  channel,
   syncStatus,
   hasCachedVideos,
   searchSlot,
@@ -88,7 +124,7 @@ export function TopBar({
         {searchSlot}
       </div>
 
-      <div className="order-2 flex shrink-0 items-center gap-1 sm:order-3">
+      <div className="order-2 flex shrink-0 items-center gap-2 sm:order-3">
         {authStatus === "authenticated" && (
           <button
             type="button"
@@ -109,77 +145,122 @@ export function TopBar({
           <button
             type="button"
             onClick={() => setMenuOpen((prev) => !prev)}
-            aria-label={messages.settingsLabel}
+            aria-label={messages.accountMenuLabel}
             aria-haspopup="menu"
             aria-expanded={menuOpen}
-            title={messages.settingsLabel}
-            className="flex h-9 w-9 items-center justify-center rounded-full text-[var(--muted)] hover:bg-[var(--surface)] hover:text-[var(--fg)]"
+            title={channel?.name ?? messages.accountMenuLabel}
+            className="flex h-7 w-7 items-center justify-center rounded-full ring-1 ring-white/15 transition-opacity hover:opacity-90 focus:ring-2 focus:ring-white/30 focus:outline-none"
           >
-            <Settings className="h-4 w-4" aria-hidden="true" />
+            <AvatarCircle
+              channel={channel}
+              sizeClass="h-7 w-7"
+              iconClass="h-3.5 w-3.5"
+            />
           </button>
 
           {menuOpen && (
             <div
               role="menu"
-              className="absolute right-0 z-30 mt-1.5 w-52 rounded-xl border border-[var(--border)] bg-[var(--bg)] p-1.5 text-sm shadow-sm"
+              className="absolute right-0 z-30 mt-2 w-72 overflow-hidden rounded-xl border border-white/[0.08] bg-[#1e1e21] shadow-lg"
             >
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => runAndClose(onToggleLocale)}
-                className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs text-[var(--fg)] hover:bg-[var(--surface)]"
-              >
-                <Globe
-                  className="h-3.5 w-3.5 text-[var(--muted)]"
-                  aria-hidden="true"
-                />
-                <span>{messages.languageSwitchItem}</span>
-              </button>
-
-              {isSignedInOrExpired && (
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => runAndClose(onSwitchAccount)}
-                  className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs text-[var(--fg)] hover:bg-[var(--surface)]"
-                >
-                  <ArrowLeftRight
-                    className="h-3.5 w-3.5 text-[var(--muted)]"
-                    aria-hidden="true"
-                  />
-                  <span>{messages.switchAccount}</span>
-                </button>
-              )}
-
-              {hasCachedVideos && (
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => runAndClose(onClearLocalData)}
-                  className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs text-[var(--fg)] hover:bg-[var(--surface)]"
-                >
-                  <Trash2
-                    className="h-3.5 w-3.5 text-[var(--muted)]"
-                    aria-hidden="true"
-                  />
-                  <span>{messages.clearLocalData}</span>
-                </button>
-              )}
-
+              {/* YouTube-style account header */}
               {isSignedInOrExpired && (
                 <>
-                  <div className="my-1 border-t border-[var(--border)]" />
+                  <div className="flex items-start gap-3 px-4 py-3.5">
+                    <AvatarCircle
+                      channel={channel}
+                      sizeClass="h-9 w-9 shrink-0"
+                      iconClass="h-4 w-4"
+                    />
+                    <div className="min-w-0 flex-1">
+                      {channel?.name ? (
+                        <p className="truncate text-sm font-medium text-[var(--fg)]">
+                          {channel.name}
+                        </p>
+                      ) : null}
+                      {channel?.handle ? (
+                        <p className="truncate text-xs text-[var(--muted)]">
+                          {channel.handle}
+                        </p>
+                      ) : null}
+                      <a
+                        href="https://myaccount.google.com"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={() => setMenuOpen(false)}
+                        className="mt-1.5 inline-block text-xs text-[#3ea6ff] hover:underline"
+                      >
+                        {messages.manageGoogleAccount}
+                      </a>
+                    </div>
+                  </div>
+                  <div className="border-t border-white/[0.08]" />
+                </>
+              )}
+
+              {/* Account actions */}
+              {isSignedInOrExpired && (
+                <div className="py-1.5">
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => runAndClose(onSwitchAccount)}
+                    className="flex w-full items-center gap-3.5 px-4 py-2.5 text-left text-[13px] text-[var(--fg)] hover:bg-white/[0.08]"
+                  >
+                    <ArrowLeftRight
+                      className="h-4 w-4 shrink-0 text-[var(--muted)]"
+                      aria-hidden="true"
+                    />
+                    <span>{messages.switchAccount}</span>
+                  </button>
+
                   <button
                     type="button"
                     role="menuitem"
                     onClick={() => runAndClose(onSignOut)}
-                    className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs text-[var(--accent)] hover:bg-[var(--accent-soft)]"
+                    className="flex w-full items-center gap-3.5 px-4 py-2.5 text-left text-[13px] text-[var(--fg)] hover:bg-white/[0.08]"
                   >
-                    <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+                    <LogOut
+                      className="h-4 w-4 shrink-0 text-[var(--muted)]"
+                      aria-hidden="true"
+                    />
                     <span>{messages.signOut}</span>
                   </button>
-                </>
+                </div>
               )}
+
+              <div className="border-t border-white/[0.08]" />
+
+              {/* App preferences & cache */}
+              <div className="py-1.5">
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => runAndClose(onToggleLocale)}
+                  className="flex w-full items-center gap-3.5 px-4 py-2.5 text-left text-[13px] text-[var(--fg)] hover:bg-white/[0.08]"
+                >
+                  <Globe
+                    className="h-4 w-4 shrink-0 text-[var(--muted)]"
+                    aria-hidden="true"
+                  />
+                  <span>{messages.languageSwitchItem}</span>
+                </button>
+
+                {hasCachedVideos && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => runAndClose(onClearLocalData)}
+                    className="flex w-full items-center gap-3.5 px-4 py-2.5 text-left text-[13px] text-[var(--fg)] hover:bg-white/[0.08]"
+                  >
+                    <Trash2
+                      className="h-4 w-4 shrink-0 text-[var(--muted)]"
+                      aria-hidden="true"
+                    />
+                    <span>{messages.clearLocalData}</span>
+                  </button>
+                )}
+              </div>
             </div>
           )}
         </div>

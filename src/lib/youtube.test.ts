@@ -1,8 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   fetchLikedVideosPage,
+  fetchMyYouTubeChannel,
   isValidPageToken,
   mapYouTubePlaylistItem,
+  sanitizeAvatarUrl,
   sanitizeThumbnailUrl,
   YouTubeApiError,
 } from "./youtube";
@@ -146,10 +148,12 @@ describe("fetchLikedVideosPage", () => {
     );
 
     const page = await fetchLikedVideosPage("token-abc", "PAGE_1", mockFetch);
-    expect(mockFetch).toHaveBeenCalledWith(
-      expect.stringContaining("playlistItems?part=snippet%2CcontentDetails&playlistId=LL&maxResults=50&pageToken=PAGE_1"),
-      expect.anything(),
-    );
+    const calledUrl = String(mockFetch.mock.calls[0]?.[0] ?? "");
+    expect(calledUrl).toContain("playlistItems?");
+    expect(calledUrl).toContain("playlistId=LL");
+    expect(calledUrl).toContain("maxResults=50");
+    expect(calledUrl).toContain("pageToken=PAGE_1");
+    expect(calledUrl).toContain("fields=");
     expect(page.items).toHaveLength(1);
     expect(page.items[0]?.videoId).toBe("12345678901");
     expect(page.nextPageToken).toBe("NEXT_PAGE_2");
@@ -212,5 +216,53 @@ describe("fetchLikedVideosPage", () => {
     ).rejects.toMatchObject({
       code: "NETWORK_ERROR",
     });
+  });
+});
+
+describe("sanitizeAvatarUrl & fetchMyYouTubeChannel", () => {
+  it("allows only trusted YouTube avatar hosts over https", () => {
+    expect(sanitizeAvatarUrl("https://yt3.ggpht.com/abc=s88")).toBe(
+      "https://yt3.ggpht.com/abc=s88",
+    );
+    expect(sanitizeAvatarUrl("https://yt3.googleusercontent.com/xyz=s88")).toBe(
+      "https://yt3.googleusercontent.com/xyz=s88",
+    );
+    expect(sanitizeAvatarUrl("http://yt3.ggpht.com/abc")).toBe("");
+    expect(sanitizeAvatarUrl("https://evil.example/a.png")).toBe("");
+  });
+
+  it("maps channel display name, @handle, and avatarUrl", async () => {
+    const mockFetch = vi.fn<typeof fetch>().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          items: [
+            {
+              snippet: {
+                title: "Sample User",
+                customUrl: "@sampleuser",
+                thumbnails: {
+                  default: { url: "https://yt3.ggpht.com/avatar=s88" },
+                },
+              },
+            },
+          ],
+        }),
+        { status: 200 },
+      ),
+    );
+
+    const profile = await fetchMyYouTubeChannel("tok", mockFetch);
+    expect(profile).toEqual({
+      name: "Sample User",
+      handle: "@sampleuser",
+      avatarUrl: "https://yt3.ggpht.com/avatar=s88",
+    });
+  });
+
+  it("returns null gracefully when channel fetch fails", async () => {
+    const mockFetch = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(new Response("{}", { status: 403 }));
+    expect(await fetchMyYouTubeChannel("tok", mockFetch)).toBeNull();
   });
 });
