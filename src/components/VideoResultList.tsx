@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import { ArrowUpDown, Check, Loader2 } from "lucide-react";
 import type { Locale, SortOrder, VideoRecord } from "@/types/video";
 import {
@@ -16,6 +16,68 @@ const SORT_ORDERS: readonly SortOrder[] = [
 ];
 
 const SKELETON_ROWS = [0, 1, 2, 3, 4, 5, 6, 7];
+
+interface VideoRowProps {
+  video: VideoRecord;
+  locale: Locale;
+  openOnYouTube: (title: string) => string;
+}
+
+const VideoRow = memo(function VideoRow({
+  video,
+  locale,
+  openOnYouTube,
+}: VideoRowProps) {
+  const duration = formatDuration(video.duration);
+  const published = formatPublishedDate(video.publishedAt, locale);
+
+  return (
+    <li className="[content-visibility:auto] [contain-intrinsic-size:auto_84px]">
+      <a
+        href={`https://www.youtube.com/watch?v=${encodeURIComponent(video.videoId)}`}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label={openOnYouTube(video.title)}
+        className="-mx-2 flex gap-3 rounded-xl px-2 py-2.5 hover:bg-[var(--surface)]"
+      >
+        <div className="relative aspect-video w-32 shrink-0 overflow-hidden rounded-lg bg-[var(--surface)] sm:w-36">
+          {video.thumbnailUrl ? (
+            // Native lazy-loaded img avoids Vercel image-optimization overhead
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={video.thumbnailUrl}
+              alt=""
+              loading="lazy"
+              decoding="async"
+              referrerPolicy="no-referrer"
+              className="h-full w-full object-cover"
+            />
+          ) : null}
+          {duration ? (
+            <span className="absolute right-1 bottom-1 rounded bg-black/80 px-1 py-0.5 text-[11px] leading-none font-medium text-white tabular-nums">
+              {duration}
+            </span>
+          ) : null}
+        </div>
+
+        <div className="flex min-w-0 flex-1 flex-col justify-center gap-1">
+          <h2 className="line-clamp-2 text-sm leading-snug font-medium text-[var(--fg)]">
+            {video.title}
+          </h2>
+          <p className="truncate text-xs text-[var(--muted)]">
+            <span>{video.channelTitle}</span>
+            {published ? (
+              <>
+                <span aria-hidden="true"> · </span>
+                <span>{published}</span>
+              </>
+            ) : null}
+          </p>
+        </div>
+      </a>
+    </li>
+  );
+});
 
 interface VideoResultListProps {
   videos: readonly VideoRecord[];
@@ -172,56 +234,14 @@ export function VideoResultList({
       </div>
 
       <ul className="divide-y divide-[var(--border)]">
-        {videos.map((video) => {
-          const duration = formatDuration(video.duration);
-          const published = formatPublishedDate(video.publishedAt, locale);
-
-          return (
-            <li key={video.videoId}>
-              <a
-                href={`https://www.youtube.com/watch?v=${encodeURIComponent(video.videoId)}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label={messages.openOnYouTube(video.title)}
-                className="-mx-2 flex gap-3 rounded-xl px-2 py-2.5 hover:bg-[var(--surface)]"
-              >
-                <div className="relative aspect-video w-32 shrink-0 overflow-hidden rounded-lg bg-[var(--surface)] sm:w-36">
-                  {video.thumbnailUrl ? (
-                    // Native lazy-loaded img avoids Vercel image-optimization overhead
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={video.thumbnailUrl}
-                      alt=""
-                      loading="lazy"
-                      decoding="async"
-                      className="h-full w-full object-cover"
-                    />
-                  ) : null}
-                  {duration ? (
-                    <span className="absolute right-1 bottom-1 rounded bg-black/80 px-1 py-0.5 text-[11px] leading-none font-medium text-white tabular-nums">
-                      {duration}
-                    </span>
-                  ) : null}
-                </div>
-
-                <div className="flex min-w-0 flex-1 flex-col justify-center gap-1">
-                  <h2 className="line-clamp-2 text-sm leading-snug font-medium text-[var(--fg)]">
-                    {video.title}
-                  </h2>
-                  <p className="truncate text-xs text-[var(--muted)]">
-                    <span>{video.channelTitle}</span>
-                    {published ? (
-                      <>
-                        <span aria-hidden="true"> · </span>
-                        <span>{published}</span>
-                      </>
-                    ) : null}
-                  </p>
-                </div>
-              </a>
-            </li>
-          );
-        })}
+        {videos.map((video) => (
+          <VideoRow
+            key={video.videoId}
+            video={video}
+            locale={locale}
+            openOnYouTube={messages.openOnYouTube}
+          />
+        ))}
       </ul>
 
       {hasMore && (

@@ -256,12 +256,22 @@ export function formatDuration(iso?: string): string | null {
   return `${minutes}:${pad(seconds)}`;
 }
 
-export function formatPublishedDate(iso: string, locale: Locale): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return "";
-  return new Intl.DateTimeFormat(locale === "ja" ? "ja-JP" : "en-US", {
+const DATE_FORMATTERS: Record<Locale, Intl.DateTimeFormat> = {
+  en: new Intl.DateTimeFormat("en-US", {
     year: "numeric",
     month: "short",
     day: "numeric",
-  }).format(date);
+  }),
+  ja: new Intl.DateTimeFormat("ja-JP", {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+  }),
+};
+
+export function formatPublishedDate(iso: string, locale: Locale): string {
+  if (!iso) return "";
+  const ts = Date.parse(iso);
+  if (Number.isNaN(ts)) return "";
+  return DATE_FORMATTERS[locale].format(ts);
 }

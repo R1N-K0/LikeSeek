@@ -57,24 +57,27 @@ function getAuthSecret(): string {
   return secret;
 }
 
+function markRefreshError(token: JWT): JWT {
+  return {
+    accountKey: token.accountKey,
+    channel: token.channel,
+    channelChecked: token.channelChecked,
+    error: "RefreshTokenError",
+  };
+}
+
 export async function refreshGoogleAccessToken(
   token: JWT,
   fetchImpl: typeof fetch = fetch,
 ): Promise<JWT> {
   if (!token.refreshToken) {
-    return {
-      accountKey: token.accountKey,
-      error: "RefreshTokenError",
-    };
+    return markRefreshError(token);
   }
 
   const clientId = process.env.AUTH_GOOGLE_ID;
   const clientSecret = process.env.AUTH_GOOGLE_SECRET;
   if (!clientId || !clientSecret) {
-    return {
-      accountKey: token.accountKey,
-      error: "RefreshTokenError",
-    };
+    return markRefreshError(token);
   }
 
   try {
@@ -92,18 +95,12 @@ export async function refreshGoogleAccessToken(
     });
 
     if (!response.ok) {
-      return {
-        accountKey: token.accountKey,
-        error: "RefreshTokenError",
-      };
+      return markRefreshError(token);
     }
 
     const refreshed = (await response.json()) as GoogleTokenRefreshResponse;
     if (!refreshed.access_token || typeof refreshed.expires_in !== "number") {
-      return {
-        accountKey: token.accountKey,
-        error: "RefreshTokenError",
-      };
+      return markRefreshError(token);
     }
 
     return {
@@ -115,10 +112,7 @@ export async function refreshGoogleAccessToken(
       expiresAt: Date.now() + refreshed.expires_in * 1000,
     };
   } catch {
-    return {
-      accountKey: token.accountKey,
-      error: "RefreshTokenError",
-    };
+    return markRefreshError(token);
   }
 }
 

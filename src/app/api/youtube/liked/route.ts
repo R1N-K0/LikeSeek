@@ -29,6 +29,15 @@ function attachSessionCookie(
 }
 
 export async function GET(request: NextRequest): Promise<NextResponse> {
+  // Reject cross-site top-level navigations/subresources before touching auth or YouTube quota.
+  const fetchSite = request.headers.get("sec-fetch-site");
+  if (fetchSite && fetchSite !== "same-origin" && fetchSite !== "none") {
+    return NextResponse.json(
+      { error: "FORBIDDEN" },
+      { status: 403, headers: { "Cache-Control": "no-store" } },
+    );
+  }
+
   const rawPageToken = request.nextUrl.searchParams.get("pageToken");
   const pageToken =
     rawPageToken !== null && rawPageToken.length > 0 ? rawPageToken : undefined;

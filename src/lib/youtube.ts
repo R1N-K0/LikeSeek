@@ -326,7 +326,16 @@ export async function fetchLikedVideosPage(
     );
   }
 
-  const payload = (await response.json()) as YouTubePlaylistItemsApiResponse;
+  let payload: YouTubePlaylistItemsApiResponse;
+  try {
+    payload = (await response.json()) as YouTubePlaylistItemsApiResponse;
+  } catch {
+    throw new YouTubeApiError(
+      "UNKNOWN",
+      502,
+      "Invalid JSON response from YouTube Data API",
+    );
+  }
   const items: LikedVideo[] = [];
   if (Array.isArray(payload.items)) {
     for (const rawItem of payload.items) {

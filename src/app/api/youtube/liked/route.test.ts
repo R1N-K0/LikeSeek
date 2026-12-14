@@ -20,6 +20,16 @@ import { fetchLikedVideosPage, YouTubeApiError } from "@/lib/youtube";
 import { GET } from "./route";
 
 describe("GET /api/youtube/liked", () => {
+  it("blocks cross-site requests via Sec-Fetch-Site with 403 and no-store", async () => {
+    const req = new NextRequest("http://localhost:3000/api/youtube/liked", {
+      headers: { "sec-fetch-site": "cross-site" },
+    });
+    const res = await GET(req);
+    expect(res.status).toBe(403);
+    expect(res.headers.get("cache-control")).toBe("no-store");
+    expect(await res.json()).toEqual({ error: "FORBIDDEN" });
+  });
+
   it("rejects malformed pageToken with 400 and Cache-Control: no-store", async () => {
     const req = new NextRequest(
       "http://localhost:3000/api/youtube/liked?pageToken=bad%20token!",
