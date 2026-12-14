@@ -221,7 +221,16 @@ export function subscribeLocale(listener: () => void): () => void {
 }
 
 export function resolveInitialLocale(): Locale {
-  return getStoredLocale() ?? "en";
+  const stored = getStoredLocale();
+  if (stored) return stored;
+  if (typeof navigator === "undefined") return "en";
+  const langs =
+    navigator.languages && navigator.languages.length > 0
+      ? navigator.languages
+      : navigator.language
+        ? [navigator.language]
+        : [];
+  return detectLocaleFromLanguages(langs);
 }
 
 /** Formats YouTube ISO 8601 duration (e.g. "PT1H2M5S" -> "1:02:05", "PT4M9S" -> "4:09"). */
