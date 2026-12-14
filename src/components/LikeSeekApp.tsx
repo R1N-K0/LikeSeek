@@ -4,7 +4,6 @@ import { AlertCircle, Loader2 } from "lucide-react";
 import { useLikedVideos } from "@/hooks/useLikedVideos";
 import { useLocale } from "@/hooks/useLocale";
 import { useVideoSearch } from "@/hooks/useVideoSearch";
-import { Footer } from "./Footer";
 import { LandingHome } from "./LandingHome";
 import { SearchInput } from "./SearchInput";
 import { TopBar } from "./TopBar";
@@ -114,6 +113,7 @@ export function LikeSeekApp() {
       </div>
 
       <TopBar
+        locale={locale}
         messages={messages}
         authStatus={authStatus}
         channel={channel}
@@ -187,10 +187,6 @@ export function LikeSeekApp() {
           messages={messages}
         />
       </main>
-
-      <div className="relative z-10">
-        <Footer messages={messages} />
-      </div>
     </div>
   );
 }

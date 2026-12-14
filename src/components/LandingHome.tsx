@@ -101,9 +101,29 @@ export function LandingHome({
           type="button"
           onClick={onToggleLocale}
           aria-label={messages.languageToggleLabel}
-          className="rounded-md px-2 py-1 text-xs text-[var(--muted)] hover:bg-[var(--surface)] hover:text-[var(--fg)]"
+          className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs hover:bg-[var(--surface)]"
         >
-          {locale === "en" ? "日本語" : "EN"}
+          <span
+            className={
+              locale === "en"
+                ? "font-medium text-[var(--fg)]"
+                : "text-[var(--muted)]"
+            }
+          >
+            EN
+          </span>
+          <span aria-hidden="true" className="text-white/20">
+            /
+          </span>
+          <span
+            className={
+              locale === "ja"
+                ? "font-medium text-[var(--fg)]"
+                : "text-[var(--muted)]"
+            }
+          >
+            日本語
+          </span>
         </button>
       </header>
 

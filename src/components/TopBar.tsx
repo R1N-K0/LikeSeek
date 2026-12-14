@@ -1,16 +1,19 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import Link from "next/link";
 import {
   ArrowLeftRight,
   Globe,
   LogOut,
   RefreshCw,
+  Shield,
   Trash2,
   User,
 } from "lucide-react";
 import type {
   AuthStatus,
+  Locale,
   SyncStatus,
   YouTubeChannelProfile,
 } from "@/types/video";
@@ -18,6 +21,7 @@ import type { Messages } from "@/lib/i18n";
 import { BrandMark } from "./BrandMark";
 
 interface TopBarProps {
+  locale: Locale;
   messages: Messages;
   authStatus: AuthStatus;
   channel: YouTubeChannelProfile | null;
@@ -62,6 +66,7 @@ function AvatarCircle({
 }
 
 export function TopBar({
+  locale,
   messages,
   authStatus,
   channel,
@@ -231,19 +236,44 @@ export function TopBar({
 
               <div className="border-t border-white/[0.08]" />
 
-              {/* App preferences & cache */}
+              {/* App preferences, cache & privacy */}
               <div className="py-1.5">
                 <button
                   type="button"
                   role="menuitem"
-                  onClick={() => runAndClose(onToggleLocale)}
-                  className="flex w-full items-center gap-3.5 px-4 py-2.5 text-left text-[13px] text-[var(--fg)] hover:bg-white/[0.08]"
+                  onClick={onToggleLocale}
+                  className="flex w-full items-center justify-between gap-3 px-4 py-2.5 text-left text-[13px] text-[var(--fg)] hover:bg-white/[0.08]"
                 >
-                  <Globe
-                    className="h-4 w-4 shrink-0 text-[var(--muted)]"
-                    aria-hidden="true"
-                  />
-                  <span>{messages.languageSwitchItem}</span>
+                  <span className="inline-flex items-center gap-3.5">
+                    <Globe
+                      className="h-4 w-4 shrink-0 text-[var(--muted)]"
+                      aria-hidden="true"
+                    />
+                    <span>{messages.languageLabel}</span>
+                  </span>
+                  <span className="inline-flex items-center gap-1 text-xs">
+                    <span
+                      className={
+                        locale === "en"
+                          ? "font-medium text-[var(--fg)]"
+                          : "text-[var(--muted)]"
+                      }
+                    >
+                      EN
+                    </span>
+                    <span aria-hidden="true" className="text-white/20">
+                      /
+                    </span>
+                    <span
+                      className={
+                        locale === "ja"
+                          ? "font-medium text-[var(--fg)]"
+                          : "text-[var(--muted)]"
+                      }
+                    >
+                      日本語
+                    </span>
+                  </span>
                 </button>
 
                 {hasCachedVideos && (
@@ -260,6 +290,19 @@ export function TopBar({
                     <span>{messages.clearLocalData}</span>
                   </button>
                 )}
+
+                <Link
+                  href="/privacy"
+                  role="menuitem"
+                  onClick={() => setMenuOpen(false)}
+                  className="flex w-full items-center gap-3.5 px-4 py-2.5 text-left text-[13px] text-[var(--fg)] hover:bg-white/[0.08]"
+                >
+                  <Shield
+                    className="h-4 w-4 shrink-0 text-[var(--muted)]"
+                    aria-hidden="true"
+                  />
+                  <span>{messages.footer.privacyPolicy}</span>
+                </Link>
               </div>
             </div>
           )}

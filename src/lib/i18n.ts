@@ -30,12 +30,10 @@ export interface Messages {
   authExpiredMessage: string;
   syncErrors: Record<SyncErrorCode, string>;
   languageToggleLabel: string;
-  languageSwitchItem: string;
+  languageLabel: string;
   openOnYouTube: (title: string) => string;
   footer: {
     privacyPolicy: string;
-    youtubeTerms: string;
-    googleSecurity: string;
   };
   privacy: {
     title: string;
@@ -81,12 +79,10 @@ export const MESSAGES: Record<Locale, Messages> = {
       UNKNOWN: "Sync failed. Please try again.",
     },
     languageToggleLabel: "Switch language",
-    languageSwitchItem: "日本語",
+    languageLabel: "Language",
     openOnYouTube: (title) => `Open ${title} on YouTube`,
     footer: {
       privacyPolicy: "Privacy Policy",
-      youtubeTerms: "YouTube Terms",
-      googleSecurity: "Google Security",
     },
     privacy: {
       title: "Privacy Policy",
@@ -149,12 +145,10 @@ export const MESSAGES: Record<Locale, Messages> = {
       UNKNOWN: "同期に失敗しました。時間をおいて再試行してください。",
     },
     languageToggleLabel: "言語を切り替え",
-    languageSwitchItem: "English",
+    languageLabel: "言語",
     openOnYouTube: (title) => `${title} を YouTube で開く`,
     footer: {
       privacyPolicy: "プライバシーポリシー",
-      youtubeTerms: "YouTube 利用規約",
-      googleSecurity: "Google セキュリティ設定",
     },
     privacy: {
       title: "プライバシーポリシー",
@@ -227,16 +221,7 @@ export function subscribeLocale(listener: () => void): () => void {
 }
 
 export function resolveInitialLocale(): Locale {
-  const stored = getStoredLocale();
-  if (stored) return stored;
-  if (typeof navigator === "undefined") return "en";
-  const langs =
-    navigator.languages && navigator.languages.length > 0
-      ? navigator.languages
-      : navigator.language
-        ? [navigator.language]
-        : [];
-  return detectLocaleFromLanguages(langs);
+  return getStoredLocale() ?? "en";
 }
 
 /** Formats YouTube ISO 8601 duration (e.g. "PT1H2M5S" -> "1:02:05", "PT4M9S" -> "4:09"). */

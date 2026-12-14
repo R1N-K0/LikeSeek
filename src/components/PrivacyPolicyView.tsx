@@ -22,9 +22,29 @@ export function PrivacyPolicyView() {
           type="button"
           onClick={toggleLocale}
           aria-label={messages.languageToggleLabel}
-          className="rounded-md border border-[var(--border)] px-2 py-1 text-xs font-medium text-[var(--fg)] hover:bg-[var(--surface)]"
+          className="inline-flex items-center gap-1 rounded-md border border-[var(--border)] px-2.5 py-1 text-xs hover:bg-[var(--surface)]"
         >
-          {locale === "en" ? "日本語" : "EN"}
+          <span
+            className={
+              locale === "en"
+                ? "font-medium text-[var(--fg)]"
+                : "text-[var(--muted)]"
+            }
+          >
+            EN
+          </span>
+          <span aria-hidden="true" className="text-white/20">
+            /
+          </span>
+          <span
+            className={
+              locale === "ja"
+                ? "font-medium text-[var(--fg)]"
+                : "text-[var(--muted)]"
+            }
+          >
+            日本語
+          </span>
         </button>
       </header>
 
