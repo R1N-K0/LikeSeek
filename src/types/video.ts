@@ -1,14 +1,40 @@
 export type Locale = "en" | "ja";
 
-export interface VideoRecord {
+/** Video metadata as mapped from the YouTube API (server -> client payload). */
+export interface LikedVideo {
   videoId: string;
   title: string;
   channelId: string;
   channelTitle: string;
+  /** `https://i.ytimg.com/...` only; empty string when missing or not allowed */
   thumbnailUrl: string;
+  /** Video publication date (ISO 8601). Never the date the user liked it. */
   publishedAt: string;
   /** Raw ISO 8601 duration from YouTube contentDetails.duration (e.g. "PT12M34S") */
   duration?: string;
+}
+
+/** Record persisted in IndexedDB (keyed by `videoId`). */
+export interface VideoRecord extends LikedVideo {
+  /**
+   * Position in YouTube's `myRating=like` response order. Higher = earlier in the
+   * API order (best-effort "recently liked"; ordering is not officially guaranteed).
+   * Used only for the default sort; never displayed as a like date.
+   */
+  likedRank: number;
+  /** Epoch ms of the most recent sync that returned this video (used for stale-record sweeps). */
+  lastSeenAt: number;
+}
+
+/** Result sort options. `default` = `likedRank` desc. */
+export type SortOrder = "default" | "publishedDesc" | "publishedAsc";
+
+/** Local, non-sensitive sync metadata (no tokens). */
+export interface SyncMeta {
+  /** Server-derived opaque hash of the Google account ID; mismatch => wipe local data. */
+  accountKey: string | null;
+  /** Epoch ms of the last successful full reconciliation sync. */
+  lastFullSyncAt: number | null;
 }
 
 export type AuthStatus =
@@ -38,6 +64,6 @@ export interface SyncState {
 
 /** Contract returned by GET /api/youtube/liked */
 export interface LikedVideosPageResponse {
-  items: VideoRecord[];
+  items: LikedVideo[];
   nextPageToken: string | null;
 }
