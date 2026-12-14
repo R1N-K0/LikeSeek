@@ -69,8 +69,8 @@ export function useVideoSearch(
     [hasQuery, videos, query, sort],
   );
 
-  // Visible count resets to one page whenever the query or sort changes.
-  const resetKey = `${sort}\u0000${query}`;
+  // Visible count resets to one page whenever the trimmed query or sort changes.
+  const resetKey = `${sort}\u0000${query.trim()}`;
   const [paging, setPaging] = useState({
     key: resetKey,
     count: RESULTS_PAGE_SIZE,
